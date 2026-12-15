@@ -62,3 +62,11 @@ Firebase匿名UIDごとに書き込み元をチェックし、ルーム内の代
 日本語版Wikipediaの各記事の投稿者による記事を抜粋し、段落・注記・表記を編集しました。記事とゲーム中の改変記事は [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) で提供します。元記事・履歴のリンクは [出典一覧](data/SOURCES.md) とゲーム内にあります。Wikipediaおよびウィキメディア財団の公式サービスではありません。
 
 ワード候補の一部と検索候補には Unicode CLDR の日本語注釈を抽出・分類して使用しています。[Unicode License](data/UNICODE-LICENSE.txt) を参照してください。配布ライブラリの表示は docs/game.js.LEGAL.txt にあります。
+
+## 1人練習版の作成
+
+リポジトリのルートで `npm ci`、`npm run build`、`node tools/offline.js 7724.html` の順に実行します。生成されたHTMLには記事とワードが含まれ、通信なしでCPUと遊べます。
+
+## GitHubから記事を追加する
+
+Actions → 記事を追加 → Run workflow で追加件数の上限を指定します。自動コミットではPagesの更新が始まらない場合があります。反映されていなければ次の手動プッシュ後にデプロイ状況を確認してください。
