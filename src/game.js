@@ -1,0 +1,1199 @@
+import { choices } from "./settings.js";
+import { phaseChanged } from "./pwa.js";
+import { io, online } from "./transport.js";
+import QR from "qrcode";
+import { parts, edge } from "./changes.js";
+const $ = (s) => document.querySelector(s),
+  main = $("main"),
+  socket = io(),
+  act = (...args) => socket.emit("act", ...args);
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const btn = (id, label, c = "", disabled = false) =>
+  `<button data-a="${id}" class="${c}" ${disabled ? "disabled" : ""}>${label}</button>`;
+const icon = (d) =>
+  `<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+let s,
+  oni,
+  draft,
+  delay,
+  offset = 0,
+  sel = null,
+  form = {},
+  joining = false,
+  code = location.hash.slice(1),
+  warned = false;
+const link = () => location.origin + location.pathname + "#" + code;
+function note(m) {
+  $("aside").textContent = m;
+  $("aside").hidden = false;
+  clearTimeout(delay);
+  delay = setTimeout(() => ($("aside").hidden = true), 3000);
+}
+function close() {
+  $("dialog")?.remove();
+}
+function dialog(body) {
+  close();
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    "<dialog>" + body + "</dialog>",
+  );
+  $("dialog").showModal();
+}
+function home(join = !!code) {
+  main.className = "home";
+  if (!online) join = false;
+  main.innerHTML =
+    $("#hero").innerHTML +
+    `<section><label>プレイヤー名<input id="name" maxlength="12" placeholder="名前を入力" value="${esc(localStorage.name)}"></label>
+ ${
+   !online
+     ? btn("create", "1人で練習する") +
+       "<small>オンライン対戦は準備中です</small>"
+     : join
+       ? btn("join", "招待されたルームに参加する") +
+         btn("back", "トップに戻る", "plain")
+       : btn("create", icon("M12 5v14M5 12h14") + "ルームをつくる") +
+         '<small class="center">参加する方は、招待リンクを開くか<br>QRコードを読み取ってください。</small>'
+ }</section>
+ <footer><span>${online ? "2〜8人・1人テスト可" : "練習モード"}</span>・<span>約5分</span>・${btn("help", "遊び方", "plain")}<br>Wikipedia・ウィキメディア財団の非公式ゲーム</footer>`;
+}
+home();
+window.addEventListener("hashchange", () => {
+  if (location.hash.slice(1) !== code) location.reload();
+});
+socket.on("connect", () => {
+  if (online && code && localStorage["room-" + code])
+    socket.emit("join", {
+      code,
+      token: localStorage["room-" + code],
+      name: localStorage.name,
+    });
+});
+socket.on("disconnect", () => {
+  joining = false;
+  note("通信が切れました。再接続中…");
+});
+socket.on("token", (t) => {
+  if (!online) return;
+  code = t.code;
+  localStorage["room-" + code] = t.key;
+  history.replaceState(null, "", "#" + code);
+  joining = false;
+});
+socket.on("fail", (m) => {
+  joining = false;
+  note(m);
+  if (s) {
+    s = null;
+    home();
+  }
+});
+socket.on("left", () => {
+  delete localStorage["room-" + code];
+  location.replace(location.pathname);
+});
+socket.on("note", note);
+const labels = {
+  hide: "擬態",
+  seek: "探索",
+
+  add: "追加文字数",
+  remove: "削除文字数",
+  swap: "変身回数",
+  penalty: "確保失敗",
+  showAllies: "味方の擬態を表示",
+  bonus: "逃げ切り（点）",
+  rate: "視界内（点/秒）",
+};
+
+const oniFace = `<svg aria-hidden="true" viewBox="0 0 48 48" width="36" height="36" fill="none" stroke="#48271e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#ffcf55" d="M8 19Q3 11 8 3L19 14M40 19Q45 11 40 3L29 14"/>
+<path fill="#ff6448" d="M6 22Q4 10 24 10T42 22Q48 23 42 31Q41 44 24 44T6 31Q0 23 6 22Z"/>
+<path fill="#553329" d="M7 19Q3 9 14 10Q18 4 24 9Q30 4 34 10Q45 9 41 19Q34 22 30 16Q24 23 18 16Q13 22 7 19Z"/>
+<path d="M13 23L19 26M35 23L29 26" stroke-width="3.5"/>
+<path fill="white" d="M13 33Q24 29 35 33L31 39L28 33H20L17 39Z" stroke-width="1.8"/>
+</svg>`;
+const volunteerMark = `<span class="oni-mark" role="img" aria-label="鬼を希望">${oniFace}</span>`;
+function patchVotes(next) {
+  if (
+    next.me !== s.me ||
+    next.host !== s.host ||
+    next.people.length !== s.people.length ||
+    next.people.some((p, i) =>
+      ["id", "on", "name", "ok", "total"].some((k) => p[k] !== s.people[i][k]),
+    )
+  )
+    return false;
+  const rows = document.querySelectorAll(".roster li");
+  if (rows.length !== next.people.length) return false;
+  next.people.forEach((p, i) => {
+    if (p.v === s.people[i].v) return;
+    if (p.id === next.me) {
+      rows[i]
+        .querySelector(".oni-switch")
+        .setAttribute("aria-checked", String(!!p.v));
+      if (rows.length === 1)
+        $("[data-a=start]").textContent = startLabel(true, p.v);
+    } else if (p.v)
+      rows[i]
+        .querySelector("small")
+        .insertAdjacentHTML("beforebegin", volunteerMark);
+    else rows[i].querySelector(".oni-mark")?.remove();
+  });
+  return true;
+}
+function startLabel(solo, voted) {
+  return solo
+    ? "1人でテスト（" + (voted ? "鬼" : "ナナフシ") + "）"
+    : "ゲーム開始";
+}
+function list() {
+  const lobby = s.phase === "lobby";
+  return (
+    '<ul class="roster">' +
+    s.people
+      .map((p) => {
+        const self = p.id === s.me;
+        const badge = !lobby
+          ? ""
+          : self
+            ? `<button class="oni-switch" data-a="vote" role="switch" aria-checked="${!!p.v}" aria-label="鬼を希望する">${oniFace}</button>`
+            : p.v
+              ? volunteerMark
+              : "";
+        const status = !p.on
+          ? "切断中"
+          : s.oni === p.id
+            ? "鬼"
+            : p.ok
+              ? "OK"
+              : "";
+        return `<li><b>${esc(p.name)}${self ? "（あなた）" : ""}</b>${badge}<small>${p.id === s.host ? "ホスト " : ""}${status}</small>${lobby ? `<strong class="total" aria-label="累計${p.total}ポイント">${p.total.toLocaleString("ja-JP")} pt</strong>` : ""}</li>`;
+      })
+      .join("") +
+    "</ul>"
+  );
+}
+function valueLabel(k, v) {
+  if (k === "hide" && v === 0) return "∞";
+  if (k === "penalty") return "-" + v + "秒";
+  if (k === "hide" || k === "seek") return v >= 120 ? v / 60 + "分" : v + "秒";
+  return v + (k === "swap" ? "回" : "字");
+}
+function setting(k) {
+  const v = form[k] ?? s.c[k],
+    options = choices[k];
+  if (k === "showAllies")
+    return `<label class="ally-toggle">${labels[k]}<input type="checkbox" role="switch" data-k="showAllies" ${v !== false ? "checked" : ""}><span aria-hidden="true"></span></label>`;
+  if (!options)
+    return `<label>${labels[k]}<input type="number" data-k="${k}" min="0" max="${k === "bonus" ? 1000 : 10}" value="${v}"></label>`;
+  const label = valueLabel(k, v);
+  return `<label class="slider">${labels[k]}<output>${label}</output><input type="range" aria-label="${labels[k]}" aria-valuetext="${label}" data-k="${k}" min="0" max="${options.length - 1}" step="1" value="${options.indexOf(v)}"></label>`;
+}
+function lobby() {
+  const host = s.host === s.me,
+    solo = s.people.length === 1,
+    voted = !!s.people.find((p) => p.id === s.me).v;
+  return `${online ? `<section class="center"><h3>友だちを招待</h3><img class="qr" alt="参加用QRコード" ><div class="invite">${btn("share", "共有する")}</div></section>` : ""}
+ <section><div class="roster-head"><h3>参加者　${s.people.length} / ${s.c.maxPlayers}</h3>${host ? btn("askScores", "リセット", "secondary", !s.people.some((p) => p.total)) : ""}</div>${list()}</section>
+ ${
+   host
+     ? `<details ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">${Object.keys(labels).map(setting).join("")}</div></details>`
+     : ""
+ }
+ ${host ? btn("start", startLabel(solo, voted)) : "ホストの開始を待っています"}${btn("leave", "退出", "plain")}`;
+}
+function source() {
+  return `<div class="notice">ゲーム用に抜粋・改変した記事です。架空の情報を含み、事実確認には使用できません。Wikipedia・ウィキメディア財団の非公式ゲームです。<br>${s.live ? `出典　日本語版Wikipedia「<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(s.title)}">${esc(s.title)}</a>」の投稿者（<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/w/index.php?oldid=${s.rev}">取得版</a>）・改変版とも <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>` : "オリジナル練習記事「喫茶店」"}</div>`;
+}
+const clock = "<time></time>";
+const color = (id) => {
+  const index = s.people
+    .filter((p) => p.id !== s.oni)
+    .findIndex((p) => p.id === id);
+  return [
+    "#146342",
+    "#974200",
+    "#1d55a4",
+    "#a32057",
+    "#6538a7",
+    "#006971",
+    "#785900",
+  ][Math.max(0, index) % 7];
+};
+function highlight(i, k) {
+  const id = s.owners?.[i][k];
+  if (!id) return "";
+  return s.kinds?.[i][k] === "add"
+    ? "background:" + color(id) + "32"
+    : "background:" + color(id) + ";color:white";
+}
+function play() {
+  const h = s.phase === "hide";
+  if (h && oni)
+    return `<section class="center"><h2>あなたは鬼です</h2>${clock}<p>ナナフシが文章に隠れています</p>準備完了　${s.people.filter((p) => p.ok).length} / ${s.people.length - 1}${list()}</section>`;
+  main.className = "play";
+  if (h) return hideUI();
+  return `<header><div class="row">${clock}<small>確保　${s.caught}/${s.active}</small>${oni ? "鬼 ・ 確保失敗 −" + s.c.penalty + "秒" : ""}</div>
+ ${oni ? "<small>怪しい単語をタップして指摘</small>" : `<div class="people">${s.players.map((p) => `<span style="${p.word ? `background:${color(p.id)};color:white` : ""}">${p.id === s.me ? "自分" : esc(p.name)}${p.word ? "・" + esc(p.word) : ""} ${!p.placed ? "未擬態" : p.caught ? "捕獲" : "潜伏"}</span>`).join("")}</div>`}${source()}</header>
+ <div class="paper" style="--n:${s.c.width}"><h2>${esc(s.title)}</h2>${s.rows.map((r, i) => `<div class="line ${s.rows[i - 1]?.i !== r.i ? "start" : ""} ${r.head ? "head" : ""} ${s.edit?.i === r.i ? "mine" : s.locks?.includes(r.i) ? "locked" : ""}" data-row="${i}">${r.x.map((x, k) => `<span data-id="${r.ids[k]}" style="${highlight(i, k)}">${esc(x)}</span>`).join("")}</div>`).join("")}</div>`;
+}
+const diff = (a) =>
+  a.map(([x, t]) => `<span class="${t || ""}">${esc(x)}</span>`).join("");
+function result() {
+  const players = [...s.players].sort((a, b) => b.points - a.points);
+  return `<h2>ゲーム結果</h2><section class="scores">
+ <div class="score hunter-score">${oniFace}<div>${esc(s.oniName)}<small>見つけた人数　${s.caught}/${players.length}</small></div><strong>${s.oniPoints} pt</strong></div>
+ ${players
+   .map(
+     (p) => `<div class="player-result" style="--team:${color(p.id)}">
+ <div class="score"><i style="background:var(--team)"></i><div>${esc(p.name)}${p.caught ? '<span aria-label="捕獲">' + oniFace + "</span>" : ""}</div><strong>${p.points} pt</strong></div>
+ ${p.diff ? `<div class="diff">${diff(p.diff.display || p.diff.out)}</div>` : ""}</div>`,
+   )
+   .join("")}</section>
+ ${source()}
+ ${s.host === s.me ? btn("reset", "次のゲームへ") : "ホストの操作を待っています"}${btn("leave", "退出", "plain")}`;
+}
+let editing = false,
+  base,
+  drag,
+  scrollTimer;
+function ready() {
+  return s.people.find((p) => p.id === s.me).ok;
+}
+function context(e) {
+  return parts(
+    s.rows.filter((row) => row.i === e.i).flatMap((row) => row.x),
+    e.at,
+    s.c.range,
+  );
+}
+function hideUI() {
+  const e = s.edit,
+    done = ready();
+  const buttons = done
+    ? "準備完了"
+    : e
+      ? btn("release", "解除", "secondary") + btn("ok", "OK")
+      : btn("swap", `変身<small>あと${s.left}回</small>`, "swap", !s.left);
+  const hint = done
+    ? "探索開始を待っています"
+    : e
+      ? "タップ・ドラッグで移動 ・ OKで準備完了"
+      : "本文をタップ、またはワードをドラッグして配置";
+  let html =
+    '<header><div class="row">' +
+    clock +
+    '<strong class="badge ' +
+    (!editing && !done ? "grip" : "") +
+    '">' +
+    esc(s.word) +
+    "</strong>" +
+    buttons +
+    "</div><small>" +
+    hint +
+    "</small>" +
+    source() +
+    '</header><div class="paper hiding" style="--n:' +
+    s.c.width +
+    '"><h2>' +
+    esc(s.title) +
+    "</h2>";
+  const groups = new Map();
+  for (const row of s.rows) {
+    if (!groups.has(row.i)) groups.set(row.i, { head: row.head, x: [] });
+    groups.get(row.i).x.push(...row.x);
+  }
+  for (const [i, { x, head }] of groups) {
+    const own = e?.i === i;
+    const cls = own ? "own" : s.locks.includes(i) ? "locked" : "";
+    html +=
+      '<div data-p="' +
+      i +
+      '" class="para ' +
+      cls +
+      (head ? " head" : "") +
+      '">';
+    {
+      const fieldChars = (text, start) =>
+        [...text]
+          .map(
+            (x, k) =>
+              '<span data-pos="' + (k + start) + '">' + esc(x) + "</span>",
+          )
+          .join("");
+      if (own) {
+        const c = context(e);
+        html +=
+          fieldChars(c.prefix, 0) +
+          marked(edge(c.l, e.l, e.dl ?? 0, true).ops, [...c.prefix].length) +
+          '<b class="token ' +
+          (done ? "" : "grip") +
+          '">' +
+          esc(s.word) +
+          "</b>" +
+          marked(edge(c.r, e.r, e.dr ?? 0, false).ops, e.at) +
+          fieldChars(c.suffix, e.at + [...c.r].length);
+      } else html += fieldChars(x, 0);
+    }
+    html += "</div>";
+  }
+  return html + "</div>";
+}
+function marked(ops, k) {
+  return ops
+    .map(([x, t]) => {
+      if (t === "del") {
+        return `<span class="del" data-pos="${k++}">${esc(x)}</span>`;
+      }
+      return (
+        '<span class="' +
+        t +
+        '" data-pos="' +
+        (t ? k : k++) +
+        '">' +
+        esc(x) +
+        "</span>"
+      );
+    })
+    .join("");
+}
+function field(id) {
+  return (
+    '<span id="' +
+    id +
+    '" role="textbox" aria-label="ワードの' +
+    (id === "l" ? "前" : "後") +
+    '" contenteditable="plaintext-only" spellcheck="false"></span>'
+  );
+}
+// Keep the indicator outside both editable spans so it never enters the draft.
+function drawEditCaret() {
+  const box = $(".writing");
+  if (!box) return;
+  let mark = box.querySelector(".edit-caret");
+  if (mark) mark.hidden = true;
+  const el = document.activeElement;
+  const sel = getSelection();
+  if (
+    !el.matches(".writing [role=textbox]") ||
+    !sel.rangeCount ||
+    !sel.isCollapsed ||
+    !el.contains(sel.focusNode)
+  )
+    return;
+  const range = sel.getRangeAt(0).cloneRange();
+  let rect = range.getBoundingClientRect();
+  let x = rect.left;
+  if (!rect.height) {
+    // Empty field or boundary between styled runs.
+    const n = sel.focusNode,
+      i = sel.focusOffset;
+    if (n.nodeType === Node.ELEMENT_NODE && n.childNodes.length) {
+      range.selectNode(n.childNodes[i] || n.lastChild);
+      const parts = range.getClientRects();
+      rect = n.childNodes[i] ? parts[0] : parts[parts.length - 1];
+      if (!rect) return;
+      x = n.childNodes[i] ? rect.left : rect.right;
+    } else {
+      rect = el.getClientRects()[0];
+      if (!rect) return;
+      x = rect.left + 2;
+    }
+  }
+  if (!mark) {
+    mark = document.createElement("span");
+    mark.className = "edit-caret";
+    mark.setAttribute("aria-hidden", "true");
+    box.append(mark);
+  }
+  const bounds = box.getBoundingClientRect();
+  mark.style.left = x - bounds.left - box.clientLeft + "px";
+  mark.style.top =
+    rect.top +
+    rect.height / 2 -
+    bounds.top -
+    box.clientTop +
+    box.scrollTop +
+    "px";
+  mark.hidden = false;
+}
+for (const event of [
+  "selectionchange",
+  "focusin",
+  "focusout",
+  "input",
+  "compositionend",
+])
+  document.addEventListener(event, () => {
+    if (editing) requestAnimationFrame(drawEditCaret);
+  });
+window.addEventListener("resize", drawEditCaret);
+function sides() {
+  const c = context(draft);
+  return {
+    l: edge(c.l, draft.l, draft.dl, true),
+    r: edge(c.r, draft.r, draft.dr, false),
+  };
+}
+function update() {
+  const c = context(draft);
+  const extra = (id) => $("#" + id).textContent;
+  const add = [...extra("l"), ...extra("r")].length,
+    remove = draft.dl + draft.dr;
+  draft.l = [...c.l].slice(0, [...c.l].length - draft.dl).join("") + extra("l");
+  draft.r = extra("r") + [...c.r].slice(draft.dr).join("");
+  const text = c.prefix + draft.l + s.word + draft.r + c.suffix;
+  const repeat = text.indexOf(s.word) !== text.lastIndexOf(s.word);
+  const invalid =
+    repeat ||
+    add > s.c.add ||
+    remove > s.c.remove ||
+    /[\p{C}\p{M}\u2028\u2029]/u.test(draft.l + draft.r);
+  $("#count").textContent =
+    `追加可能：${Math.max(0, s.c.add - add)}文字` +
+    (repeat
+      ? "　ワードは1回だけ"
+      : add > s.c.add
+        ? `　${add - s.c.add}文字超過`
+        : invalid
+          ? "　入力を確認"
+          : "");
+  $("#count").classList.toggle("warn", invalid);
+  $("[data-a=save]").disabled = invalid;
+  for (const [id, side] of Object.entries(sides())) {
+    const del = side.removed
+      .map((x) => `<i data-del="${esc(x)}"></i>`)
+      .join("");
+    const chars = [...side.keep];
+    const left = id === "l";
+    let keep = esc(side.keep);
+    if (chars.length && remove < s.c.remove) {
+      const ch = left ? chars.pop() : chars.shift();
+      const target = `<span class="cut-target">${esc(ch)}<button data-a="trim-${id}" aria-label="${left ? "前" : "後"}の「${esc(ch)}」を削除">削除</button></span>`;
+      keep = left ? esc(chars.join("")) + target : target + esc(chars.join(""));
+    }
+    $("#edge-" + id).innerHTML = left ? keep + del : del + keep;
+  }
+  requestAnimationFrame(drawEditCaret);
+}
+function trim(id, by) {
+  const count = draft["d" + id] + by;
+  if (
+    count < 0 ||
+    count > [...context(draft)[id]].length ||
+    draft.dl + draft.dr + by > s.c.remove
+  )
+    return;
+  draft["d" + id] = count;
+  update();
+}
+document.onbeforeinput = (e) => {
+  if (!editing || !e.target.matches("[role=textbox]") || e.isComposing) return;
+  if (["insertParagraph", "insertLineBreak"].includes(e.inputType))
+    e.preventDefault();
+  const left = e.target.id === "l";
+  if (e.inputType !== (left ? "deleteContentBackward" : "deleteContentForward"))
+    return;
+  const sel = getSelection();
+  if (!sel.isCollapsed || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0).cloneRange();
+  if (left) range.setStart(e.target, 0);
+  else range.setEnd(e.target, e.target.childNodes.length);
+  if (!range.toString()) {
+    e.preventDefault();
+    trim(e.target.id, 1);
+  }
+};
+document.oninput = (e) => {
+  if (editing && e.target.isContentEditable && !e.isComposing) update();
+  const input = e.target,
+    k = input.dataset.k;
+  if (!k) return;
+  if (input.type === "checkbox") {
+    form[k] = input.checked;
+    return;
+  }
+  form[k] = choices[k]?.[input.value] ?? +input.value;
+  if (choices[k]) {
+    const label = valueLabel(k, form[k]);
+    input.previousElementSibling.textContent = label;
+    input.setAttribute("aria-valuetext", label);
+  }
+};
+document.oncompositionend = (e) => {
+  if (editing && e.target.isContentEditable) update();
+};
+function bubble(t, a, label) {
+  $(".bubble")?.remove();
+  if (!t) return;
+  const r = t.getBoundingClientRect();
+  const b = document.createElement("button");
+  b.className = "bubble";
+  b.dataset.a = a;
+  b.textContent = label;
+  main.append(b);
+  const above =
+    r.top - $("header").getBoundingClientRect().bottom > 62 &&
+    r.top - $(".article-title").getBoundingClientRect().bottom > 62;
+  b.classList.toggle("below", !above);
+  b.style.left =
+    Math.max(
+      6,
+      Math.min(
+        innerWidth - b.offsetWidth - 6,
+        r.left + r.width / 2 - b.offsetWidth / 2,
+      ),
+    ) + "px";
+  b.style.top =
+    scrollY + (above ? r.top - b.offsetHeight - 10 : r.bottom + 10) + "px";
+  b.style.setProperty(
+    "--arrow",
+    Math.min(
+      b.offsetWidth - 16,
+      Math.max(16, r.left + r.width / 2 - b.getBoundingClientRect().left),
+    ) + "px",
+  );
+}
+function showWord() {
+  if (!s.edit || ready() || editing) return;
+  const t = $(".token");
+  const rect = t.getBoundingClientRect();
+  if (
+    rect.top < $(".reader").getBoundingClientRect().top ||
+    rect.bottom > $(".reader").getBoundingClientRect().bottom - 55
+  )
+    t.scrollIntoView({ block: "center" });
+  bubble(t, "edit", "前後の文字を変える");
+}
+function editMode(on, cancel = false) {
+  editing = on;
+  if (on) {
+    base = { ...s.edit };
+    draft = { dl: 0, dr: 0, ...base };
+    const c = context(draft),
+      edges = sides();
+    dialog(`<div class="row"><b id="edit-title">前後の編集 <span id="remaining"></span></b>${btn("cancel", "取消", "secondary")}</div>
+   <b id="count" aria-live="polite"></b>
+   <div class="writing">${esc(c.prefix)}<span id="edge-l"></span>${field("l")}<b class="token">${esc(s.word)}</b>${field("r")}<span id="edge-r"></span>${esc(c.suffix)}</div>
+   ${btn("clearEdit", "リセット", "secondary")}${btn("save", "完了")}`);
+    const modal = $("dialog");
+    modal.className = "edit-modal";
+    tick();
+    modal.setAttribute("aria-labelledby", "edit-title");
+    modal.oncancel = (e) => {
+      e.preventDefault();
+      editMode(false, true);
+    };
+    for (const id of ["l", "r"]) $("#" + id).textContent = edges[id].extra;
+    update();
+    $(".writing .token").scrollIntoView({ block: "center" });
+    drawEditCaret();
+    return;
+  }
+  close();
+  s.edit = { ...(cancel ? base : draft) };
+  if (!cancel) act("edit", s.edit);
+  const top = $(".reader").scrollTop;
+  main.innerHTML = hideUI();
+  mountArticle(top);
+  showWord();
+}
+function position(t, x) {
+  const para = t?.closest(".para:not(.locked,.head)");
+  if (!para) return;
+  if (!t.matches("[data-pos]")) {
+    if (t !== para) return;
+    t = para.querySelector("[data-pos]:last-child");
+    if (!t) return;
+  }
+  const rect = t.getBoundingClientRect(),
+    after = x > rect.left + rect.width / 2;
+  return {
+    i: +para.dataset.p,
+    at: +t.dataset.pos + Number(after && !t.classList.contains("add")),
+    x: after ? rect.right : rect.left,
+    y: rect.top,
+    h: rect.height,
+  };
+}
+function confirmLoss(action, proceed) {
+  if (!s.edit) return false;
+  const c = context(s.edit);
+  if (!s.edit.dl && !s.edit.dr && c.l === s.edit.l && c.r === s.edit.r)
+    return false;
+  dialog(
+    `<h2 id="loss-title">ワードを${action}しますか？</h2><p>今の段落で追加・削除した文字は元に戻ります。</p><div class="decision">${btn("close", "やめる", "secondary")}${btn("proceed", action + "する")}</div>`,
+  );
+  const modal = $("dialog");
+  modal.setAttribute("aria-labelledby", "loss-title");
+  modal.oncancel = close;
+  modal.querySelector("[data-a=proceed]").onclick = (e) => {
+    e.stopPropagation();
+    close();
+    proceed();
+  };
+  return true;
+}
+function place(pos) {
+  if (!pos || (s.edit && s.edit.i === pos.i && s.edit.at === pos.at)) return;
+  if (confirmLoss("移動", () => act("lock", { i: pos.i, at: pos.at }))) return;
+  act("lock", { i: pos.i, at: pos.at });
+}
+function move() {
+  const { x } = drag;
+  const y = drag.y - drag.lift;
+  const pos = position(document.elementFromPoint(x, y), x);
+  drag.pos = pos;
+  const caret = $(".drop");
+  caret.hidden = !pos;
+  if (pos)
+    Object.assign(caret.style, {
+      left: pos.x + "px",
+      top: pos.y + "px",
+      height: pos.h + "px",
+    });
+  const ghost = $(".ghost");
+  const half = ghost.offsetWidth / 2 + 5;
+  Object.assign(ghost.style, {
+    left: Math.min(innerWidth - half, Math.max(half, pos?.x ?? x)) + "px",
+    top: Math.max(2, (pos?.y ?? y) - ghost.offsetHeight - 10) + "px",
+  });
+}
+document.onpointerdown = (e) => {
+  if (
+    editing &&
+    e.target.matches(".writing [role=textbox]") &&
+    !e.target.textContent
+  ) {
+    e.preventDefault();
+    e.target.focus();
+    getSelection().collapse(e.target, 0);
+    drawEditCaret();
+    return;
+  }
+  if (!e.target.closest(".grip") || drag) return;
+  e.preventDefault();
+  drag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    originX: e.clientX,
+    originY: e.clientY,
+    lift: e.pointerType === "touch" ? 46 : 0,
+    active: false,
+  };
+  e.target.setPointerCapture(e.pointerId);
+};
+function beginDrag() {
+  main.insertAdjacentHTML(
+    "beforeend",
+    '<div class="drop" hidden></div><div class="ghost token">' +
+      esc(s.word) +
+      "</div>",
+  );
+  move();
+  scrollTimer = setInterval(() => {
+    const panel = $(".reader"),
+      bounds = panel.getBoundingClientRect();
+    const y = drag.y - drag.lift;
+    if (
+      y > bounds.bottom - 28 ||
+      y < bounds.top + 20 ||
+      drag.y > innerHeight - 16
+    ) {
+      panel.scrollBy(
+        0,
+        y > bounds.bottom - 28 || drag.y > innerHeight - 16 ? 12 : -12,
+      );
+      move();
+    }
+  }, 24);
+}
+document.onpointermove = (e) => {
+  if (drag?.id !== e.pointerId) return;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  if (!drag.active) {
+    if (Math.hypot(drag.x - drag.originX, drag.y - drag.originY) < 5) return;
+    drag.active = true;
+    beginDrag();
+  } else move();
+};
+function stopDrag() {
+  clearInterval(scrollTimer);
+  drag = null;
+  $(".drop")?.remove();
+  $(".ghost")?.remove();
+}
+document.onpointercancel = stopDrag;
+document.onpointerup = (e) => {
+  if (drag?.id !== e.pointerId) return;
+  const pos = drag.pos;
+  stopDrag();
+  place(pos);
+};
+function mountArticle(oldTop = 0) {
+  const paper = $(".paper");
+  if (!paper) return;
+  paper.classList.toggle("watching", s.phase === "seek" && !oni);
+  const title = paper.querySelector("h2");
+  const panel = document.createElement("div");
+  panel.className = "reader";
+  panel.tabIndex = 0;
+  panel.setAttribute("aria-label", "記事本文");
+  paper.before(title, panel);
+  title.className = "article-title";
+  if (s.solo)
+    title.insertAdjacentHTML(
+      "beforeend",
+      btn(
+        "endTest",
+        s.phase === "seek" ? "テスト終了" : "ロビーに戻る",
+        "secondary",
+      ),
+    );
+  panel.append(paper);
+  fitArticle();
+  panel.scrollTop = oldTop;
+  panel.onscroll = () => {
+    if (Date.now() - last > 90) report();
+    clearTimeout(tail);
+    tail = setTimeout(report, 100);
+    alignBubble();
+  };
+}
+function alignBubble() {
+  const b = $(".bubble");
+  if (!b) return;
+  const t = oni ? $(".selected") : $(".token");
+  if (!t) return b.remove();
+  const r = t.getBoundingClientRect(),
+    bounds = $(".reader").getBoundingClientRect();
+  if (r.bottom <= bounds.top || r.top >= bounds.bottom) b.hidden = true;
+  else bubble(t, oni ? "guess" : "edit", oni ? "指摘" : "前後の文字を変える");
+}
+function fitArticle() {
+  const panel = $(".reader");
+  if (!panel) return;
+  const lines = s.c.lines || 15;
+  const row = Math.round(
+    panel.scrollTop / (parseInt(panel.style.getPropertyValue("--lh")) || 1),
+  );
+  const free = innerHeight - panel.getBoundingClientRect().top - 10;
+  const lh = Math.max(
+    14,
+    Math.min(
+      42,
+      Math.floor(free / lines),
+      Math.floor(((main.clientWidth - 24) / s.c.width) * 2.35),
+    ),
+  );
+  panel.style.setProperty("--lh", lh + "px");
+  panel.style.height = lh * lines + "px";
+  panel.style.width =
+    Math.min(main.clientWidth, Math.floor((lh / 1.55) * s.c.width) + 24) + "px";
+  panel.scrollTop = row * lh;
+}
+
+function paint() {
+  document
+    .querySelectorAll(".selected")
+    .forEach((x) => x.classList.remove("selected"));
+  if (sel != null)
+    document
+      .querySelectorAll('[data-id="' + sel + '"]')
+      .forEach((x) => x.classList.add("selected"));
+  if ($("[data-a=guess]")) $("[data-a=guess]").disabled = sel == null;
+  drawView();
+}
+function drawView() {
+  const paper = $(".paper");
+  if (!paper || oni || s?.phase !== "seek") return;
+  let frame = $(".view-frame");
+  const first = s.view && paper.querySelector('[data-row="' + s.view[0] + '"]');
+  const last = s.view && paper.querySelector('[data-row="' + s.view[1] + '"]');
+  if (!first || !last) {
+    frame?.remove();
+    return;
+  }
+  if (!frame) {
+    frame = document.createElement("div");
+    frame.className = "view-frame";
+    frame.innerHTML = oniFace;
+    frame.setAttribute("aria-hidden", "true");
+    paper.append(frame);
+  }
+  const start = first.getBoundingClientRect().top;
+  frame.style.top = start - paper.getBoundingClientRect().top + "px";
+  frame.style.height = last.getBoundingClientRect().bottom - start + "px";
+}
+socket.on("view", (v) => {
+  s.view = v.view;
+  sel = v.sel;
+  paint();
+});
+const pendingCalls = [];
+let playingCall = false;
+function playCall() {
+  if (playingCall || !pendingCalls.length) return;
+  const { target, hit, penalty } = pendingCalls.shift();
+  playingCall = true;
+  const node = document.createElement("div");
+  node.className = "impact";
+  node.setAttribute("role", "status");
+  const detail = hit
+    ? hit.id === s.me
+      ? "あなたが捕まった！"
+      : hit.name + " を捕獲！"
+    : penalty
+      ? "−" + penalty + "秒"
+      : "時間減少なし";
+  node.innerHTML = `<div class="callout">${oniFace}<span>鬼の指摘！</span><strong>「${esc(target)}」</strong></div>`;
+  document.body.append(node);
+  setTimeout(() => {
+    node.classList.add(hit ? "hit" : "miss");
+    node.insertAdjacentHTML(
+      "beforeend",
+      `<div class="rays"></div><div class="ring"></div><div class="verdict"><strong>${hit ? "捕獲！" : "確保失敗！"}</strong><b>${esc(detail)}</b></div>`,
+    );
+    for (let i = 0; i < 18; i++) {
+      const chip = document.createElement("i");
+      chip.style.setProperty("--angle", i * 20 + "deg");
+      chip.style.setProperty("--radius", 31 + 9 * (i % 3) + "vmin");
+      node.append(chip);
+    }
+  }, 1000);
+  setTimeout(() => {
+    node.remove();
+    playingCall = false;
+    playCall();
+  }, 2400);
+}
+socket.on("calls", (calls) => {
+  pendingCalls.push(...calls);
+  playCall();
+});
+
+let lastGain = 0;
+let arrowStart = -Infinity;
+function pointToWord() {
+  const badge = $(".badge"),
+    elapsed = performance.now() - arrowStart;
+  if (!badge || elapsed >= 2300) return;
+  badge.style.setProperty("--arrow-delay", -elapsed + "ms");
+  badge.classList.add("point-word");
+}
+function revealRole() {
+  const reveal = document.createElement("button");
+  reveal.type = "button";
+  reveal.className = "reveal " + (oni ? "hunter" : "branch");
+  reveal.style.setProperty("--chars", "1");
+  reveal.innerHTML =
+    (oni
+      ? '<span class="role-tag">見つける側</span><span>あなたは</span><b>鬼</b><span>です</span>'
+      : '<span class="role-tag">ナナフシ</span><b>文章に隠れろ！</b>') +
+    "<small>タップでスキップ</small>";
+  const dismiss = () => {
+    if (!reveal.isConnected) return;
+    reveal.remove();
+    if (!oni && s?.phase === "hide") {
+      arrowStart = performance.now();
+      pointToWord();
+    }
+  };
+  reveal.onclick = dismiss;
+  document.body.append(reveal);
+  reveal.focus({ preventScroll: true });
+  setTimeout(dismiss, 2500);
+}
+socket.on("gains", (events) => {
+  if (oni || s?.phase !== "seek") return;
+  for (const { at, value } of events) {
+    if (at <= lastGain) continue;
+    lastGain = at;
+    if (document.hidden || !value) continue;
+    const points = document.createElement("div");
+    points.className = "gain";
+    points.textContent = "+" + value + "pt";
+    const count = document.querySelectorAll(".gain").length;
+    points.style.marginTop = (count % 3) * 44 + "px";
+    document.body.append(points);
+    setTimeout(() => points.remove(), 930);
+  }
+});
+
+function phaseShow(kind, duration = 2000) {
+  const timeout = kind === "expired",
+    perfect = kind === "perfect";
+  const scene = document.createElement("div");
+  scene.className = "phase-show " + kind;
+  scene.setAttribute("role", "status");
+  scene.innerHTML = `<div class="rays"></div><div class="ring"></div><div class="phase-title">${timeout ? '<span class="dial"></span>' : oniFace}<b>${perfect ? "全員確保！" : timeout ? "時間切れ！" : "捜索開始！"}</b></div>`;
+  for (let i = 0; i < 24; i++) {
+    const star = document.createElement("i");
+    star.style.setProperty("--angle", i * 15 + "deg");
+    star.style.setProperty("--radius", 31 + (i % 4) * 9 + "vmin");
+    scene.append(star);
+  }
+  document.body.append(scene);
+  setTimeout(() => scene.remove(), duration);
+}
+function tick() {
+  if (s?.paused) return;
+  if (!$("time")) {
+    document.body.classList.remove("urgent");
+    return;
+  }
+
+  if (s.phase === "hide" && s.end === null) {
+    document.body.classList.remove("urgent");
+    $("time").textContent = "∞";
+    $("time").setAttribute("aria-label", "擬態時間 無制限");
+    if ($("#remaining")) $("#remaining").textContent = "∞";
+    return;
+  }
+  const intro = s.phase === "seek" && s.seekAt > Date.now() + offset;
+  const t = intro
+    ? s.c.seek
+    : Math.max(0, Math.ceil((s.end - Date.now() - offset) / 1000));
+  document.body.classList.toggle("urgent", !intro && t <= 10 && t > 0);
+  $("time").textContent = [Math.floor(t / 60), t % 60]
+    .map((x) => ("0" + x).slice(-2))
+    .join(":");
+  if ($("#remaining")) $("#remaining").textContent = $("time").textContent;
+  $("time").classList.toggle("warn", t <= 10);
+  if (!intro && t > 0 && t <= 10 && !warned) {
+    warned = true;
+    note("残り" + t + "秒！");
+  }
+}
+setInterval(tick, 200);
+socket.on("state", (next) => {
+  phaseChanged(next.phase);
+  document.querySelector(".paused")?.remove();
+  if (next.paused)
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div class="paused">鬼の再接続を待っています</div>',
+    );
+  const previous = s;
+  if (s?.phase === "lobby" && next.phase === "lobby" && patchVotes(next)) {
+    s = next;
+    return;
+  }
+  const changed = s?.phase !== next.phase,
+    fresh =
+      next.edit && (next.edit.i !== s?.edit?.i || next.edit.at !== s?.edit?.at);
+  if (!changed && editing && next.edit) {
+    s = next;
+    return;
+  }
+  if (drag) stopDrag();
+  editing = false;
+  if (changed || !next.edit || next.people.find((p) => p.id === next.me).ok)
+    close();
+  if (changed) {
+    warned = false;
+    draft = null;
+    form = {};
+    scrollTo(0, 0);
+  }
+  if ($("details")) form.open = $("details").open;
+  s = next;
+  oni = s.me === s.oni;
+  document.body.style.setProperty("--team", color(s.me));
+  offset = s.time - Date.now();
+  sel = s.sel;
+  const oldTop = changed ? 0 : $(".reader")?.scrollTop || 0;
+  main.className = "";
+  main.innerHTML =
+    s.phase === "lobby"
+      ? lobby()
+      : s.phase === "loading"
+        ? "<section>記事を準備中…</section>"
+        : s.phase === "result"
+          ? result()
+          : play();
+  mountArticle(oldTop);
+  if (!changed && s.phase === "hide" && !oni) {
+    if (previous.word !== s.word) $(".badge")?.classList.add("transformed");
+    pointToWord();
+  }
+  if (changed) {
+    arrowStart = -Infinity;
+    document.querySelector(".reveal")?.remove();
+    document.querySelectorAll(".gain").forEach((el) => el.remove());
+    lastGain = 0;
+    $(".phase-show")?.remove();
+    if (s.phase === "seek" && s.seekAt > s.time)
+      phaseShow("chase", s.seekAt - s.time);
+    if (
+      s.phase === "result" &&
+      (s.timedOut
+        ? s.time - s.end < 6000
+        : s.players.length > 0 &&
+          s.caught === s.players.length &&
+          previous?.phase === "seek")
+    ) {
+      const ending = s.timedOut ? "expired" : "perfect";
+      const show = () => {
+        if (s?.phase !== "result") return;
+        if (playingCall || pendingCalls.length) setTimeout(show, 80);
+        else phaseShow(ending);
+      };
+      queueMicrotask(show);
+    }
+    if (s.phase === "hide" && s.time - s.hideAt < 3500) revealRole();
+    main.classList.add("pop");
+    scrollTo(0, 0);
+  }
+  if ($(".qr")) {
+    const img = $(".qr");
+    QR.toDataURL(link(), { margin: 1, width: 320 }).then(
+      (url) => (img.src = url),
+    );
+  }
+  if (s.phase === "hide" && s.edit) {
+    if (fresh) showWord();
+    else if (!ready()) bubble($(".token"), "edit", "前後の文字を変える");
+  }
+  tick();
+  paint();
+  report();
+});
+let last = 0,
+  tail;
+function report() {
+  if (!oni || s?.phase !== "seek" || !socket.connected) return;
+  const panel = $(".reader"),
+    count = s.c.lines || 15;
+  const first = Math.round(
+    panel.scrollTop / parseInt(panel.style.getPropertyValue("--lh")),
+  );
+  act(
+    "view",
+    document.hidden
+      ? null
+      : [first, Math.min(s.rows.length - 1, first + count - 1)],
+  );
+  last = Date.now();
+}
+setInterval(report, 700);
+document.onvisibilitychange = report;
+window.onscroll = () => {
+  if (Date.now() - last > 90) report();
+  clearTimeout(tail);
+  tail = setTimeout(report, 100);
+};
+window.onresize = () => {
+  fitArticle();
+  drawView();
+  report();
+  alignBubble();
+};
+document.onclick = async (e) => {
+  const t = e.target.closest("button, [data-id], [data-pos]");
+  if (!t) return;
+  const a = t.dataset.a;
+  if (!a) {
+    if (s.phase === "seek" && oni) {
+      sel = +t.dataset.id;
+      act("select", sel);
+      paint();
+      bubble(t, "guess", "指摘");
+    } else if (s.phase === "hide" && !editing && !ready())
+      place(position(t, e.clientX));
+    return;
+  }
+  if (a === "help")
+    return dialog(
+      "<h2>遊び方</h2><p>① ルームをつくり、QRコードかリンクで友だちを招待。名前の横の鬼アイコンを押すと、鬼を希望できます。希望者がいなければ全員が対象です。1人テストでは、アイコンが赤なら鬼、グレーならナナフシです。CPUの鬼は記事を巡回し、指摘はしません。</p><p>② ナナフシは記事をタップしてワードを配置。再タップかドラッグで移動し、吹き出しからワードの前後だけを編集。完了後にOKで準備完了！確保前なら変身もできます。</p><p>③ 鬼は怪しい単語をタップして「指摘」。確保失敗で残り時間が減ります（初期設定は10秒）。書き加えた部分も捕獲対象です。</p><p>④ 鬼の画面に単語が映ったまま見つからなければ、1秒で1点。逃げ切ればさらに100点（初期設定）。鬼は見つけた人数の割合に応じて最大100点。全員見つけるとさらに50点！</p>" +
+        btn("close", "わかった"),
+    );
+  if (a === "close") return close();
+  if (a === "askScores")
+    return dialog(
+      `<h2>累計得点をリセットしますか？</h2><p>全員の得点を0に戻します。鬼の希望とゲーム設定はそのままです。</p><div class="decision">${btn("close", "やめる", "secondary")}${btn("clearScores", "リセット")}</div>`,
+    );
+  if (a === "clearScores") {
+    close();
+    return act(a);
+  }
+  if (a === "release" && confirmLoss("解除", () => act("release"))) return;
+  if (a === "back") {
+    localStorage.name = $("#name").value;
+    code = "";
+    history.replaceState(null, "", location.pathname);
+    return home(false);
+  }
+  if (["create", "join"].includes(a)) {
+    if (joining) return;
+    const name = $("#name").value.trim(),
+      c = a === "join" ? code : undefined;
+    if (!name) return note("名前を入力してください");
+    if (a === "join" && !c) return note("招待リンクを開いてください");
+    localStorage.name = name;
+    joining = true;
+    return socket.emit("join", { code: c, name });
+  }
+  if (a === "share") {
+    try {
+      await navigator.share({ title: "むっちゃナナフシ", url: link() });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return;
+    }
+  }
+  if (a === "share") {
+    try {
+      await navigator.clipboard.writeText(link());
+      note("招待リンクをコピーしました");
+    } catch {
+      dialog(
+        '<label>招待リンク<input readonly value="' +
+          esc(link()) +
+          '"></label>' +
+          btn("close", "閉じる", "plain"),
+      );
+      const input = $("dialog input");
+      input.select();
+      if (document.execCommand("copy")) {
+        close();
+        note("招待リンクをコピーしました");
+      }
+    }
+    return;
+  }
+  if (a === "swap") {
+    const badge = $(".badge");
+    badge.classList.add("spinning");
+    t.disabled = true;
+    setTimeout(() => {
+      if (t.isConnected) {
+        badge.classList.remove("spinning");
+        t.disabled = false;
+      }
+    }, 2000);
+    return act("swap");
+  }
+  if (a === "start") return act(a, { ...s.c, ...form });
+  if (editing && /^trim-[lr]$/.test(a)) return trim(a.at(-1), 1);
+  if (editing && a === "clearEdit") {
+    draft.dl = draft.dr = 0;
+    $("#l").textContent = $("#r").textContent = "";
+    update();
+    $(".writing .token").scrollIntoView({ block: "center" });
+    return;
+  }
+  if (a === "edit") return editMode(true);
+  if (a === "cancel" || a === "save") return editMode(false, a === "cancel");
+  if (a === "ok") return act("ok", s.edit);
+  act(a);
+};

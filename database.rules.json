@@ -1,0 +1,45 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".write": "auth != null && ((!data.exists() && newData.child('control/owner').val() === auth.uid && $code.matches(/^[0-9a-f]{32}$/)) || (data.child('control/owner').val() === auth.uid && data.child('control/until').val() >= now) || (!newData.exists() && data.child('control/until').val() < now))",
+        "control": {
+          ".read": "auth != null",
+          ".validate": "newData.hasChildren(['owner','members','until','phase']) && newData.child('until').val() <= now + 86460000",
+          "owner": {
+            ".write": "auth != null && newData.val() === auth.uid && data.parent().child('members').child(auth.uid).val() === true && data.parent().child('until').val() >= now && data.parent().parent().child('presence').child(data.val()).isNumber() && data.parent().parent().child('presence').child(data.val()).val() <= now - 60000 && (data.parent().child('phase').val()==='lobby' || data.parent().child('phase').val()==='result' || data.parent().child('oni').val()!==auth.uid)"
+          }
+        },
+        "private": {
+          ".read": "auth != null && data.parent().child('control/owner').val() === auth.uid && data.parent().child('control/until').val() >= now"
+        },
+        "presence": {
+          ".read": "auth != null",
+          "$id": {
+            ".write": "auth != null && auth.uid === $id && data.parent().parent().child('control/until').val() >= now",
+            ".validate": "newData.val() === true || newData.val() === now"
+          }
+        },
+        "inbox": {
+          ".read": "auth != null && data.parent().child('control/owner').val() === auth.uid",
+          "$id": {
+            ".write": "auth != null && !data.exists() && newData.child('id').val() === auth.uid && data.parent().parent().child('control/until').val() >= now",
+            ".validate": "newData.child('at').val() === now && newData.child('body').isString() && newData.child('body').val().length < 2400",
+            "id": {},
+            "body": {},
+            "at": {},
+            "$other": { ".validate": false }
+          }
+        },
+        "signal": {
+          ".read": "auth != null && data.parent().child('control/members').child(auth.uid).val() === true"
+        },
+        "$channel": {
+          "$uid": {
+            ".read": "auth != null && ($channel==='board'||$channel==='out'||$channel==='gains'||$channel==='notice') && auth.uid === $uid && data.parent().parent().child('control/until').val() >= now"
+          }
+        }
+      }
+    }
+  }
+}

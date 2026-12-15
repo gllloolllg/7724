@@ -1,0 +1,31 @@
+{
+  "name": "7724",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/*.js",
+    "build": "node tools/build.js",
+    "test:browser": "node tools/browser.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gllloolllg/7724.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/gllloolllg/7724/issues"
+  },
+  "homepage": "https://github.com/gllloolllg/7724#readme",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

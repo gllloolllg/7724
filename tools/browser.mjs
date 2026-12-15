@@ -1,0 +1,70 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const br = await chromium.launch({
+  executablePath: process.env.CHROME || "/usr/bin/chromium",
+  args: ["--no-sandbox"],
+});
+const url = "http://127.0.0.1:3520/";
+async function page(name, path) {
+  const p = await br.newPage({ viewport: { width: 390, height: 800 } });
+  p.setDefaultTimeout(13000);
+  p.on("pageerror", (e) => console.log(name, e.stack.slice(0, 400)));
+  p.on("console", (e) => {
+    if (e.type() === "error" || e.type() === "warning")
+      console.log(name, e.text().slice(0, 240));
+  });
+  await p.goto(url + path);
+  await p.fill("#name", name);
+  return p;
+}
+const click = (p, a) => p.click('[data-a="' + a + '"]');
+try {
+  const x = await page("練習", "");
+  await click(x, "create");
+  await click(x, "start");
+  await x.click(".reveal");
+  await x.locator("[data-pos]").first().click();
+  await click(x, "ok");
+  await x.waitForSelector(".chase");
+  await x.waitForSelector(".view-frame");
+  console.log("solo ok");
+  await x.context().setOffline(true);
+  await x.reload();
+  await x.waitForSelector("#name");
+  console.log("offline ok");
+  const a = await page("鬼", "?emulator");
+  await click(a, "create");
+  await a.waitForSelector(".oni-switch");
+  await click(a, "vote");
+  await a.waitForSelector("[aria-checked=true]");
+  console.log("created");
+  const b = await page("枝", "?emulator" + new URL(a.url()).hash);
+  await click(b, "join");
+  await a.waitForSelector(".roster li:nth-child(2)");
+  console.log("joined");
+  await click(a, "start");
+  await Promise.all([a.click(".reveal"), b.click(".reveal")]);
+  console.log("started");
+  await b.locator("[data-pos]").first().click();
+  await click(b, "ok");
+  await a.waitForSelector(".chase");
+  await a.waitForSelector(".chase", { state: "detached" });
+  await b.waitForSelector(".gain");
+  console.log("gain ok");
+  await a.locator(".line span").first().click();
+  await click(a, "guess");
+  await a.waitForSelector(".hunter-score");
+  await b.waitForSelector(".perfect");
+  console.log("result", await a.innerText(".hunter-score"));
+  await click(a, "reset");
+  await a.waitForSelector(".roster .total");
+  console.log(await a.innerText(".roster"));
+  await b.reload();
+  await b.waitForSelector(".roster");
+  console.log("reconnect ok");
+  await click(a, "leave");
+  await b.waitForSelector("[data-a=start]");
+  console.log("host transferred");
+} finally {
+  await br.close();
+}
