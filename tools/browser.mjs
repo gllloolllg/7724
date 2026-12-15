@@ -19,7 +19,20 @@ async function page(name, path) {
   return p;
 }
 const click = (p, a) => p.click('[data-a="' + a + '"]');
+async function doubleTap(p, action) {
+  const result = await p.locator(`[data-a="${action}"]`).evaluate(button => {
+    button.click();
+    button.click();
+    return [button.disabled, button.textContent];
+  });
+  assert.deepEqual(result, [true, action === "create" ? "作成中…" : "参加中…"]);
+}
 try {
+  const invalid = await page("再試行", "?emulator#invalid");
+  await click(invalid, "join");
+  await invalid.waitForSelector('[data-a="join"]:enabled');
+  assert.equal(await invalid.inputValue("#name"), "再試行");
+  await invalid.close();
   const x = await page("練習", "");
   await click(x, "create");
   await click(x, "start");
@@ -34,7 +47,7 @@ try {
   await x.waitForSelector("#name");
   console.log("offline ok");
   const a = await page("鬼", "?emulator");
-  await click(a, "create");
+  await doubleTap(a, "create");
   await a.click("summary");
   assert.equal(await a.locator(".oni-switch").count(), 0);
   await click(a, "volunteer");
@@ -43,7 +56,7 @@ try {
   await a.waitForSelector(".oni-switch[aria-checked=true]");
   console.log("created");
   const b = await page("枝", "?emulator" + new URL(a.url()).hash);
-  await click(b, "join");
+  await doubleTap(b, "join");
   await a.waitForSelector(".roster li:nth-child(2)");
   console.log("joined");
   await b.waitForSelector(".oni-mark");

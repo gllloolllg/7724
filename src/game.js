@@ -69,16 +69,27 @@ home();
 window.addEventListener("hashchange", () => {
   if (location.hash.slice(1) !== code) location.reload();
 });
+function enterRoom(request) {
+  if (joining) return;
+  joining = true;
+  const button = request.code ? $('[data-a="join"]') : $('[data-a="create"]');
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.textContent = request.code ? "参加中…" : online ? "作成中…" : "準備中…";
+  $("#name").disabled = true;
+  const back = $('[data-a="back"]');
+  if (back) back.disabled = true;
+  socket.emit("join", request);
+}
 socket.on("connect", () => {
   if (online && code && localStorage["room-" + code])
-    socket.emit("join", {
+    enterRoom({
       code,
       token: localStorage["room-" + code],
       name: localStorage.name,
     });
 });
 socket.on("disconnect", () => {
-  joining = false;
   note("通信が切れました。再接続中…");
 });
 socket.on("token", (t) => {
@@ -86,15 +97,12 @@ socket.on("token", (t) => {
   code = t.code;
   localStorage["room-" + code] = t.key;
   history.replaceState(null, "", "#" + code);
-  joining = false;
 });
 socket.on("fail", (m) => {
   joining = false;
   note(m);
-  if (s) {
-    s = null;
-    home();
-  }
+  s = null;
+  home();
 });
 socket.on("left", () => {
   delete localStorage["room-" + code];
@@ -996,6 +1004,7 @@ function tick() {
 }
 setInterval(tick, 200);
 socket.on("state", (next) => {
+  joining = false;
   clearTimeout(hideTimer);
   main.inert = false;
   if (next.phase === "hide" && next.end != null && !next.paused) {
@@ -1177,8 +1186,7 @@ document.onclick = async (e) => {
     if (!name) return note("名前を入力してください");
     if (a === "join" && !c) return note("招待リンクを開いてください");
     localStorage.name = name;
-    joining = true;
-    return socket.emit("join", { code: c, name });
+    return enterRoom({ code: c, name });
   }
   if (a === "share") {
     try {
