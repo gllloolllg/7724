@@ -6,7 +6,69 @@ import { parts, edge } from "./changes.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   socket = io(),
-  act = (...args) => socket.emit("act", ...args);
+  sendAction = (...args) => socket.emit("act", ...args);
+
+// Keep high-frequency input independent of buttons awaiting a room update.
+const labelsWhileWaiting = new Map(Object.entries({
+  start: "開始中…", reset: "移動中…", leave: "退出中…", endTest: "終了中…",
+  ok: "送信中…", release: "解除中…", guess: "指摘中…", clearScores: "",
+  swap: "", vote: "", oniMode: "",
+}));
+let pending;
+function markPending() {
+  if (!pending) return;
+  for (const el of main.querySelectorAll("button[data-a]:enabled, details input:enabled")) {
+    el.disabled = true;
+    el.dataset.waiting = "true";
+    if (el.dataset.a !== pending.op) continue;
+    el.setAttribute("aria-busy", "true");
+    const label = labelsWhileWaiting.get(pending.op);
+    if (label) {
+      el.dataset.previous = el.textContent;
+      el.textContent = label;
+    }
+  }
+}
+function unlock() {
+  if (!pending) return;
+  pending = null;
+  $(".badge")?.classList.remove("spinning");
+  for (const el of main.querySelectorAll("[data-waiting]")) {
+    el.disabled = false;
+    el.removeAttribute("aria-busy");
+    if (el.dataset.previous) el.textContent = el.dataset.previous;
+    delete el.dataset.previous;
+    delete el.dataset.waiting;
+  }
+}
+function act(op, ...args) {
+  if (pending && !["view", "edit"].includes(op)) return;
+  if (labelsWhileWaiting.has(op)) {
+    if (!socket.connected) return note("再接続を待ってください");
+    pending = { op, phase: s.phase, left: s.left };
+    markPending();
+    if (op === "swap") $(".badge")?.classList.add("spinning");
+  }
+  sendAction(op, ...args);
+}
+function received(next) {
+  if (!pending) return;
+  if (pending.phase !== next.phase || next.paused) return unlock();
+  const me = next.people.find(p => p.id === next.me);
+  switch (pending.op) {
+    case "vote": {
+      const previous = s.people.find(p => p.id === s.me);
+      if (!next.volunteer || !!me.v !== !!previous.v) unlock();
+      break;
+    }
+    case "oniMode": if (next.volunteer !== s.volunteer) unlock(); break;
+    case "swap": if (next.left !== pending.left) unlock(); break;
+    case "ok": if (me.ok) unlock(); break;
+    case "release": if (!next.edit) unlock(); break;
+    case "clearScores": if (next.people.every(p => !p.total)) unlock(); break;
+    case "guess": if (next.sel == null) unlock(); break;
+  }
+}
 const esc = (s) =>
   String(s ?? "")
     .replaceAll("&", "&amp;")
@@ -100,6 +162,7 @@ socket.on("token", (t) => {
 });
 socket.on("fail", (m) => {
   joining = false;
+  unlock();
   note(m);
   s = null;
   home();
@@ -108,7 +171,7 @@ socket.on("left", () => {
   delete localStorage["room-" + code];
   location.replace(location.pathname);
 });
-socket.on("note", note);
+socket.on("note", (message) => { unlock(); note(message); });
 const labels = {
   hide: "擬態",
   seek: "探索",
@@ -670,7 +733,7 @@ function confirmLoss(action, proceed) {
   return true;
 }
 function place(pos) {
-  if (!pos || (s.edit && s.edit.i === pos.i && s.edit.at === pos.at)) return;
+  if (pending || !pos || (s.edit && s.edit.i === pos.i && s.edit.at === pos.at)) return;
   if (confirmLoss("移動", () => act("lock", { i: pos.i, at: pos.at }))) return;
   act("lock", { i: pos.i, at: pos.at });
 }
@@ -1005,6 +1068,7 @@ function tick() {
 setInterval(tick, 200);
 socket.on("state", (next) => {
   joining = false;
+  received(next);
   clearTimeout(hideTimer);
   main.inert = false;
   if (next.phase === "hide" && next.end != null && !next.paused) {
@@ -1027,6 +1091,7 @@ socket.on("state", (next) => {
   const previous = s;
   if (s?.phase === "lobby" && next.phase === "lobby" && patchVotes(next)) {
     s = next;
+    markPending();
     return;
   }
   const changed = s?.phase !== next.phase,
@@ -1107,6 +1172,7 @@ socket.on("state", (next) => {
   }
   tick();
   paint();
+  markPending();
   report();
 });
 let last = 0,
@@ -1143,6 +1209,7 @@ document.onclick = async (e) => {
   const t = e.target.closest("button, [data-id], [data-pos]");
   if (!t) return;
   const a = t.dataset.a;
+  if (pending && main.contains(t)) return;
   if (!a) {
     if (s.phase === "seek" && oni) {
       sel = +t.dataset.id;
@@ -1189,14 +1256,21 @@ document.onclick = async (e) => {
     return enterRoom({ code: c, name });
   }
   if (a === "share") {
+    t.disabled = true;
+    try {
+      await shareRoom();
+    } finally {
+      if (!pending) t.disabled = false;
+    }
+    return;
+  }
+  async function shareRoom() {
     try {
       await navigator.share({ title: "むっちゃナナフシ", url: link() });
       return;
     } catch (err) {
       if (err.name === "AbortError") return;
     }
-  }
-  if (a === "share") {
     try {
       await navigator.clipboard.writeText(link());
       note("招待リンクをコピーしました");
@@ -1215,18 +1289,6 @@ document.onclick = async (e) => {
       }
     }
     return;
-  }
-  if (a === "swap") {
-    const badge = $(".badge");
-    badge.classList.add("spinning");
-    t.disabled = true;
-    setTimeout(() => {
-      if (t.isConnected) {
-        badge.classList.remove("spinning");
-        t.disabled = false;
-      }
-    }, 2000);
-    return act("swap");
   }
   if (a === "start") return act(a, { ...s.c, ...form });
   if (editing && /^trim-[lr]$/.test(a)) return trim(a.at(-1), 1);
