@@ -20,6 +20,8 @@ const icon = (d) =>
 let s,
   oni,
   draft,
+  lastValid,
+  hideTimer,
   delay,
   offset = 0,
   sel = null,
@@ -456,6 +458,7 @@ function update() {
     add > s.c.add ||
     remove > s.c.remove ||
     /[\p{C}\p{M}\u2028\u2029]/u.test(draft.l + draft.r);
+  if (!invalid) lastValid = { ...draft };
   $("#count").textContent =
     `追加可能：${Math.max(0, s.c.add - add)}文字` +
     (repeat
@@ -576,6 +579,7 @@ function editMode(on, cancel = false) {
   editing = on;
   if (on) {
     base = { ...s.edit };
+    lastValid = base;
     draft = { dl: 0, dr: 0, ...base };
     const c = context(draft),
       edges = sides();
@@ -976,6 +980,18 @@ function tick() {
 }
 setInterval(tick, 200);
 socket.on("state", (next) => {
+  clearTimeout(hideTimer);
+  main.inert = false;
+  if (next.phase === "hide" && next.end != null && !next.paused) {
+    hideTimer = setTimeout(() => {
+      main.inert = true;
+      if (!editing) return;
+      // Read the DOM once more, including text still in IME composition.
+      update();
+      draft = lastValid;
+      editMode(false);
+    }, Math.max(0, next.end - next.time));
+  }
   phaseChanged(next.phase);
   document.querySelector(".paused")?.remove();
   if (next.paused)

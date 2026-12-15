@@ -309,7 +309,11 @@ function scan(r) {
 }
 function advance(r) {
   if (r.paused) return;
-  if (r.phase === "hide" && r.end != null && now() >= r.end) seek(r);
+  if (r.phase === "hide" && r.end != null && now() >= r.end) {
+    // Allow the deadline snapshot to cross Firebase before building the board.
+    if (now() < r.end + 1200 && hidden(r).some((p) => !p.ok)) return;
+    seek(r);
+  }
   if (r.phase === "seek") {
     score(r);
     if (now() >= r.end) finish(r, true);
@@ -445,6 +449,8 @@ async function action(r, p, type, b) {
       }
     } else return;
   } else if (r.phase === "hide" && !oni && !p.ok) {
+    if (r.end != null && now() >= r.end && type !== "edit" && type !== "ok")
+      return;
     if (type === "swap") {
       check(p.left > 0 && !p.edit);
       draw(r, p);

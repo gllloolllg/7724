@@ -74,3 +74,23 @@ test("3 players: history, privacy, unlimited, locks, timer and totals", async ()
   assert.equal(new Set(r.used).size, r.used.length);
   align(0);
 });
+
+test("timeout accepts the final edit but freezes placement", async () => {
+  const r = room("code", "a", "鬼");
+  join(r, "b", "枝");
+  const [a, b] = r.people;
+  a.v = true;
+  await action(r, a, "start", { ...r.c, hide: 10 });
+  const i = r.a.p.findIndex(x => !x.startsWith("#"));
+  await action(r, b, "lock", { i, at: 0 });
+  r.end = now();
+  advance(r);
+  await action(r, b, "release");
+  const right = "☆" + [...b.edit.r].slice(1).join("");
+  await action(r, b, "edit", { ...b.edit, r: right, dr: 1 });
+  r.end -= 1300;
+  advance(r);
+  assert.equal(r.phase, "seek");
+  assert.equal(b.diff.out.map(x => x[0]).join(""),
+    b.word + "☆" + [...r.a.p[i]].slice(1).join(""));
+});
