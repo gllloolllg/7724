@@ -1,0 +1,36 @@
+name: 記事を追加
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "追加する記事数の上限"
+        default: "10"
+        required: true
+        type: number
+permissions:
+  contents: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci && pip install mwparserfromhell==0.7.3
+      - env:
+          N: ${{ inputs.count }}
+        run: |
+          python tools/articles.py "$(node -p "require('./data/articles.json').length+Math.min(100, Number(process.env.N))")"
+          npm test
+          npm run build
+      - run: |
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add data/articles.json docs
+          git diff --cached --quiet || git commit -m '追加記事とPWAを更新'
+          git push
