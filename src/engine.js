@@ -134,6 +134,7 @@ function layout(r, merged) {
 function state(r, p) {
   const { phase: f, code, c, end, people, 鬼, a } = r;
   const s = {
+    volunteer: !!r.volunteer,
     paused: r.paused,
     phase: f,
     hideAt: f === "hide" ? r.hideAt : undefined,
@@ -220,6 +221,7 @@ function notice(r, m) {
   r.seq++;
 }
 function reset(r) {
+  r.volunteer = false;
   r.c = { ...defaults };
   r.paused = null;
   r.calls = [];
@@ -355,6 +357,18 @@ function guess(r) {
   send(r);
 }
 
+// Draw without replacement from the current roster. Only record a turn
+// after loading succeeds, even when adjudication moves to another device.
+export function chooseOni(r) {
+  if (r.volunteer) {
+    const volunteers = r.people.filter((q) => q.v);
+    return pick(volunteers.length ? volunteers : r.people);
+  }
+  if (r.solo) return r.people.find((q) => q.bot);
+  const remaining = r.people.filter((q) => !r.served?.includes(q.id));
+  return pick(remaining.length ? remaining : r.people);
+}
+
 async function action(r, p, type, b) {
   const host = p === r.people[0],
     oni = p === r.鬼;
@@ -372,7 +386,10 @@ async function action(r, p, type, b) {
     if (type === "clearScores") {
       check(host, "ホストだけが得点をリセットできます");
       for (const player of r.people) player.total = 0;
-    } else if (type === "vote") p.v = !p.v;
+    } else if (type === "oniMode" && host && typeof b === "boolean") {
+      r.volunteer = b;
+      if (!b) for (const q of r.people) q.v = false;
+    } else if (type === "vote" && r.volunteer) p.v = !p.v;
     else if (type === "start" && host) {
       check(
         r.people.every((x) => x.sock),
@@ -401,10 +418,7 @@ async function action(r, p, type, b) {
           v: !p.v,
           sock: true,
         });
-      const volunteers = r.people.filter((q) => q.v);
-      r.鬼 =
-        r.people.find((q) => q.id === r.chosen) ??
-        pick(volunteers.length ? volunteers : r.people);
+      r.鬼 = r.people.find((q) => q.id === r.chosen) ?? chooseOni(r);
       delete r.chosen;
       r.phase = "loading";
       send(r);
@@ -423,6 +437,11 @@ async function action(r, p, type, b) {
           q.ms = 0;
         }
         layout(r, false);
+        if (!r.solo && !r.volunteer) {
+          const served = r.served ?? [];
+          r.served = served.includes(r.鬼.id) ? [r.鬼.id] : [...served, r.鬼.id];
+          if (r.people.every((q) => r.served.includes(q.id))) r.served = [];
+        }
         r.phase = "hide";
         r.hideAt = now();
         r.end = r.c.hide === 0 ? null : r.hideAt + r.c.hide * 1000;

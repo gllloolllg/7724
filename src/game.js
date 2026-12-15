@@ -134,6 +134,15 @@ function patchVotes(next) {
     return false;
   const rows = document.querySelectorAll(".roster li");
   if (rows.length !== next.people.length) return false;
+  if (s.volunteer !== next.volunteer) {
+    $(".roster").outerHTML = list(next);
+    for (const button of document.querySelectorAll(".oni-mode button"))
+      button.setAttribute("aria-pressed", String(button.dataset.a ===
+        (next.volunteer ? "volunteer" : "equal")));
+    if (rows.length === 1)
+      $("[data-a=start]").textContent = startLabel(true, next.people[0].v);
+    return true;
+  }
   next.people.forEach((p, i) => {
     if (p.v === s.people[i].v) return;
     if (p.id === next.me) {
@@ -155,14 +164,15 @@ function startLabel(solo, voted) {
     ? "1人でテスト（" + (voted ? "鬼" : "ナナフシ") + "）"
     : "ゲーム開始";
 }
-function list() {
+function list(room = s) {
+  const s = room;
   const lobby = s.phase === "lobby";
   return (
     '<ul class="roster">' +
     s.people
       .map((p) => {
         const self = p.id === s.me;
-        const badge = !lobby
+        const badge = !lobby || !s.volunteer
           ? ""
           : self
             ? `<button class="oni-switch" data-a="vote" role="switch" aria-checked="${!!p.v}" aria-label="鬼を希望する">${oniFace}</button>`
@@ -206,7 +216,13 @@ function lobby() {
  <section><div class="roster-head"><h3>参加者　${s.people.length} / ${s.c.maxPlayers}</h3>${host ? btn("askScores", "リセット", "secondary", !s.people.some((p) => p.total)) : ""}</div>${list()}</section>
  ${
    host
-     ? `<details ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">${Object.keys(labels).map(setting).join("")}</div></details>`
+     ? `<details ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
+       <div class="oni-setting">鬼の選択
+         <div class="oni-mode" role="group" aria-label="鬼の選択">
+           <button data-a="equal" aria-pressed="${!s.volunteer}">均等</button>
+           <button data-a="volunteer" aria-pressed="${s.volunteer}">立候補</button>
+         </div>
+       </div>${Object.keys(labels).map(setting).join("")}</div></details>`
      : ""
  }
  ${host ? btn("start", startLabel(solo, voted)) : "ホストの開始を待っています"}${btn("leave", "退出", "plain")}`;
@@ -1126,6 +1142,11 @@ document.onclick = async (e) => {
       bubble(t, "guess", "指摘");
     } else if (s.phase === "hide" && !editing && !ready())
       place(position(t, e.clientX));
+    return;
+  }
+  if (a === "equal" || a === "volunteer") {
+    const volunteer = a === "volunteer";
+    if (volunteer !== s.volunteer) act("oniMode", volunteer);
     return;
   }
   if (a === "help")

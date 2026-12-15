@@ -1564,3 +1564,45 @@ header .swap small {
 }
 .paused{position:fixed;inset:0;z-index:80;background:#122c21ee;color:white;display:grid;place-items:center;font-size:1.3rem;font-weight:bold}
 .upgrade{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:auto;z-index:90}
+
+.oni-setting {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.oni-mode {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  padding: 3px;
+  background: #e7efe4;
+  border: 2px solid var(--ink);
+  border-radius: 24px;
+}
+.oni-mode::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  background: var(--green);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  transition: transform .2s ease;
+  z-index: -1;
+}
+.oni-mode:has([data-a=volunteer][aria-pressed=true])::before {
+  transform: translateX(100%);
+}
+.oni-mode button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  width: clamp(70px, 21vw, 92px);
+  padding: 6px 0;
+  color: var(--ink);
+  font-size: 15px;
+  min-height: 38px;
+}
+.oni-mode button[aria-pressed=false] { color: #53695f; font-weight: 500; }

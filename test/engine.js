@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   room,
+  chooseOni, save, restore,
   join,
   state,
   action,
@@ -26,7 +27,8 @@ test("3 players: history, privacy, unlimited, locks, timer and totals", async ()
   join(r, "b", "枝");
   join(r, "c", "木");
   const [a, b, c] = r.people;
-  a.v = true;
+  await action(r, a, "oniMode", true);
+  await action(r, a, "vote");
   await action(r, a, "start", { ...r.c, hide: 0, showAllies: false });
   assert.equal(r.phase, "hide");
   assert(!state(r, a).word);
@@ -79,7 +81,8 @@ test("timeout accepts the final edit but freezes placement", async () => {
   const r = room("code", "a", "鬼");
   join(r, "b", "枝");
   const [a, b] = r.people;
-  a.v = true;
+  await action(r, a, "oniMode", true);
+  await action(r, a, "vote");
   await action(r, a, "start", { ...r.c, hide: 10 });
   const i = r.a.p.findIndex(x => !x.startsWith("#"));
   await action(r, b, "lock", { i, at: 0 });
@@ -93,4 +96,31 @@ test("timeout accepts the final edit but freezes placement", async () => {
   assert.equal(r.phase, "seek");
   assert.equal(b.diff.out.map(x => x[0]).join(""),
     b.word + "☆" + [...r.a.p[i]].slice(1).join(""));
+});
+
+test("equal turns survive lobby resets and adjudicator transfers", async () => {
+  let r = room("code", "a", "甲");
+  join(r, "b", "乙");
+  join(r, "c", "丙");
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const seen = new Set();
+    for (let turn = 0; turn < 3; turn++) {
+      const [host, guest] = r.people;
+      await action(r, guest, "oniMode", true);
+      assert.equal(state(r, host).volunteer, false);
+      await action(r, guest, "vote");
+      assert(!guest.v);
+      r.chosen = chooseOni(r).id;
+      r = restore(save(r));
+      await action(r, r.people[0], "start", r.c);
+      seen.add(r.鬼.id);
+      reset(r);
+    }
+    assert.equal(seen.size, 3);
+  }
+  await action(r, r.people[0], "oniMode", true);
+  await action(r, r.people[1], "vote");
+  assert.equal(chooseOni(r).id, "b");
+  await action(r, r.people[0], "oniMode", false);
+  assert(!r.people[1].v);
 });

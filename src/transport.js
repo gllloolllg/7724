@@ -28,7 +28,7 @@ import {
   layout,
   send,
   seek,
-  pick,
+  chooseOni,
 } from "./engine.js";
 import { article } from "./pool.js";
 const config = !navigator.onLine
@@ -269,8 +269,7 @@ export function io() {
           r.people[0] === p &&
           !r.chosen
         ) {
-          const volunteers = r.people.filter((q) => q.v);
-          r.chosen = pick(volunteers.length ? volunteers : r.people).id;
+          r.chosen = chooseOni(r).id;
           if (r.chosen === me) {
             // Move adjudication before dealing, so the seeker never gets the answers.
             const next = r.people.find((q) => q.id !== me && q.sock);

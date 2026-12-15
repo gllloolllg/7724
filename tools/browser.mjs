@@ -13,6 +13,7 @@ async function page(name, path) {
     if (e.type() === "error" || e.type() === "warning")
       console.log(name, e.text().slice(0, 240));
   });
+  await p.route("**/firebase-config.json", route => route.fulfill({ json: {} }));
   await p.goto(url + path);
   await p.fill("#name", name);
   return p;
@@ -34,14 +35,24 @@ try {
   console.log("offline ok");
   const a = await page("鬼", "?emulator");
   await click(a, "create");
+  await a.click("summary");
+  assert.equal(await a.locator(".oni-switch").count(), 0);
+  await click(a, "volunteer");
   await a.waitForSelector(".oni-switch");
   await click(a, "vote");
-  await a.waitForSelector("[aria-checked=true]");
+  await a.waitForSelector(".oni-switch[aria-checked=true]");
   console.log("created");
   const b = await page("枝", "?emulator" + new URL(a.url()).hash);
   await click(b, "join");
   await a.waitForSelector(".roster li:nth-child(2)");
   console.log("joined");
+  await b.waitForSelector(".oni-mark");
+  await click(a, "equal");
+  await b.waitForSelector(".oni-switch", { state: "detached" });
+  assert.equal(await b.locator(".oni-mark").count(), 0);
+  await click(a, "volunteer");
+  await click(a, "vote");
+  await b.waitForSelector(".oni-mark");
   await click(a, "start");
   await Promise.all([a.click(".reveal"), b.click(".reveal")]);
   console.log("started");
