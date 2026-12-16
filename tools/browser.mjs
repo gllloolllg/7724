@@ -153,15 +153,21 @@ try {
   await a.locator(".reader").evaluate(el=>el.scrollTop=0);
   await b.waitForFunction(y=>document.querySelector(".view-frame")?.offsetTop===y,top);
   console.log("invited player sees moving frame");
+  for (const p of [a,b]) {
+    assert.equal(await p.innerText(".capture-count b"), "0/1");
+    assert.equal(await p.locator(".caught-mark, header .people").count(), 0);
+  }
   for (const p of [a,b]) assert.equal(await p.innerText(".clubs"), "×2");
   await a.locator(".line span").nth(50).click();
   await doubleTap(a, "guess");
   await Promise.all([a.waitForSelector(".shatter"), b.waitForSelector(".shatter")]);
+  for (const p of [a,b]) assert.equal(await p.locator(".miss .reaction svg").count(), 1);
   for (const p of [a,b]) assert.equal(await p.innerText(".clubs"), "×1");
   await a.waitForSelector(".impact", {state:"detached"});
   console.log("slot carry and shield ok");
   await a.locator(".line span").first().click();
   await doubleTap(a, "guess");
+  await Promise.all([a,b].map(p=>p.waitForSelector(".hit .reaction svg")));
   await a.waitForSelector(".hunter-score");
   await b.waitForSelector(".perfect");
   console.log("result", await a.innerText(".hunter-score"));

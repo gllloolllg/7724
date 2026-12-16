@@ -328,15 +328,40 @@ time {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
-.people {
+.capture-count {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 12px;
+  align-items: center;
+  gap: 0.4em;
+  padding: 3px 0.7em;
+  background: #193930;
+  color: white;
+  border-radius: 2em;
+  font-weight: 800;
+  font-size: clamp(13px, 4vw, 16px);
+  white-space: nowrap;
 }
-.people span {
-  padding: 2px 5px;
-  border-radius: 5px;
+.capture-count b {
+  color: #ffdf66;
+  font: bold 1.45em/1.25 monospace;
+}
+.line span:has(.caught-mark) {
+  position: relative;
+  overflow: visible;
+}
+.caught-mark {
+  position: absolute;
+  top: 0;
+  left: 63%;
+  width: 0.78em;
+  height: 0.78em;
+  z-index: 2;
+  pointer-events: none;
+}
+.caught-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px white);
 }
 .editor input {
   margin: 5px 0;
@@ -897,7 +922,7 @@ body:has(.reveal) main {
   color: #ffe971;
 }
 .verdict {
-  top: 65%;
+  top: 79%;
   transform: translateY(-50%);
   animation: stamp 1.3s both;
   rotate: -7deg;
@@ -931,7 +956,7 @@ body:has(.reveal) main {
 }
 .verdict strong {
   white-space: nowrap;
-  font-size: min(16vw, 20vh, 118px);
+  font-size: min(15vw, 13dvh, 112px);
   font-weight: 1000;
   letter-spacing: -0.075em;
   color: var(--accent);
@@ -1017,7 +1042,7 @@ body:has(.reveal) main {
 }
 
 .impact:is(.hit, .miss) .callout {
-  top: 24%;
+  top: 17%;
   z-index: 3;
 }
 .impact:is(.hit, .miss) .callout svg {
@@ -1708,3 +1733,28 @@ oni-slot time.warn { color:#ff9a86; }
 .lobby-settings + [data-a="start"] { display: none; }
 .lobby-settings[open] + [data-a="start"] { display: block; margin-top: 18px; }
 .lobby-leave { display: block; margin-top: 30px; }
+
+.impact .reaction {
+  z-index: 2;
+  top: 47%;
+  transform: translateY(-50%);
+}
+.reaction svg {
+  display: block;
+  width: min(48vw, 30dvh, 290px);
+  height: auto;
+  filter: drop-shadow(0 4px white) drop-shadow(0 7px 5px #190b3144);
+}
+.hit .reaction svg { animation: cheer 480ms ease-out both; }
+.miss .reaction svg { animation: droop 540ms ease-out both; }
+@keyframes cheer {
+  0% { transform: scale(.45) rotate(-16deg); }
+  55% { transform: translateY(-7%) scale(1.1) rotate(7deg); }
+  100% { transform: rotate(-4deg); }
+}
+@keyframes droop {
+  0% { transform: translateY(-12%) scale(.6); }
+  45% { transform: scale(1.08); }
+  100% { transform: translateY(5%) rotate(8deg); }
+}
+.impact:is(.hit,.miss) .callout strong { max-height: 16dvh; }

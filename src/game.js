@@ -188,12 +188,23 @@ const labels = {
   rate: "視界内（点/秒）",
 };
 
-const oniFace = `<svg aria-hidden="true" viewBox="0 0 48 48" width="36" height="36" fill="none" stroke="#48271e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+const oniHead = `<svg aria-hidden="true" viewBox="0 0 48 48" width="36" height="36" fill="none" stroke="#48271e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
 <path fill="#ffcf55" d="M8 19Q3 11 8 3L19 14M40 19Q45 11 40 3L29 14"/>
 <path fill="#ff6448" d="M6 22Q4 10 24 10T42 22Q48 23 42 31Q41 44 24 44T6 31Q0 23 6 22Z"/>
 <path fill="#553329" d="M7 19Q3 9 14 10Q18 4 24 9Q30 4 34 10Q45 9 41 19Q34 22 30 16Q24 23 18 16Q13 22 7 19Z"/>
-<path d="M13 23L19 26M35 23L29 26" stroke-width="3.5"/>
+`;
+const oniFace = oniHead + `<path d="M13 23L19 26M35 23L29 26" stroke-width="3.5"/>
 <path fill="white" d="M13 33Q24 29 35 33L31 39L28 33H20L17 39Z" stroke-width="1.8"/>
+</svg>`;
+const happyOni = oniHead + `
+<path d="M11 27Q15 19 19 26M29 26Q33 19 37 27" stroke-width="3"/>
+<path d="M14 30Q24 32 34 30Q33 41 24 41T14 30Z" fill="#652738" stroke-width="1.6"/>
+<path d="M18 38Q24 32 30 38Q24 42 18 38" fill="#ff8b95" stroke="none"/>
+<path d="M16 31L19 35L21 31M27 31L29 35L32 31" fill="white" stroke="none"/>
+</svg>`;
+const sadOni = oniHead + `
+<path d="M11 26Q16 27 19 22M29 22Q32 27 37 26M17 38Q24 30 31 38" stroke-width="3"/>
+<path d="M13 27Q6 36 13 36T13 27M35 27Q28 36 35 36T35 27" fill="#91eaff" stroke="#fff" stroke-width="1"/>
 </svg>`;
 const volunteerMark = `<span class="oni-mark" role="img" aria-label="鬼を希望">${oniFace}</span>`;
 function patchVotes(next) {
@@ -342,9 +353,10 @@ function play() {
   }
   main.className = "play";
   if (h) return hideUI();
-  return `<header><div class="row">${clock}<small>確保　${s.caught}/${s.active}</small><span class="clubs ${s.clubs ? "owned" : ""}"><img src="${clubIcon}" alt="金棒">×${s.clubs ?? 0}</span></div>
- ${oni ? `<small>怪しい単語をタップして指摘 ・ 確保失敗 −${s.c.penalty}秒</small>` : `<div class="people">${s.players.map((p) => `<span style="${p.word ? `background:${color(p.id)};color:white` : ""}">${p.id === s.me ? "自分" : esc(p.name)}${p.word ? "・" + esc(p.word) : ""} ${!p.placed ? "未擬態" : p.caught ? "捕獲" : "潜伏"}</span>`).join("")}</div>`}${source()}</header>
- <div class="paper" style="--n:${s.c.width}"><h2>${esc(s.title)}</h2>${s.rows.map((r, i) => `<div class="line ${s.rows[i - 1]?.i !== r.i ? "start" : ""} ${r.head ? "head" : ""} ${s.edit?.i === r.i ? "mine" : s.locks?.includes(r.i) ? "locked" : ""}" data-row="${i}">${r.x.map((x, k) => `<span data-id="${r.ids[k]}" style="${highlight(i, k)}">${esc(x)}</span>`).join("")}</div>`).join("")}</div>`;
+  const caught = new Set(s.caughtCells);
+  return `<header><div class="row">${clock}<div class="capture-count">確保 <b>${s.caught}/${s.active}</b></div><span class="clubs ${s.clubs ? "owned" : ""}"><img src="${clubIcon}" alt="金棒">×${s.clubs ?? 0}</span></div>
+${source()}</header>
+ <div class="paper" style="--n:${s.c.width}"><h2>${esc(s.title)}</h2>${s.rows.map((r, i) => `<div class="line ${s.rows[i - 1]?.i !== r.i ? "start" : ""} ${r.head ? "head" : ""} ${s.edit?.i === r.i ? "mine" : s.locks?.includes(r.i) ? "locked" : ""}" data-row="${i}">${r.x.map((x, k) => `<span data-id="${r.ids[k]}" style="${highlight(i, k)}">${esc(x)}${caught.has(i + ":" + k) ? `<i class="caught-mark" role="img" aria-label="確保済み">${oniFace}</i>` : ""}</span>`).join("")}</div>`).join("")}</div>`;
 }
 const diff = (a) =>
   a.map(([x, t]) => `<span class="${t || ""}">${esc(x)}</span>`).join("");
@@ -384,11 +396,6 @@ function hideUI() {
     : e
       ? btn("release", "解除", "secondary") + btn("ok", "OK")
       : btn("swap", `変身<small>あと${s.left}回</small>`, "swap", !s.left);
-  const hint = done
-    ? "探索開始を待っています"
-    : e
-      ? "タップ・ドラッグで移動 ・ OKで準備完了"
-      : "本文をタップ、またはワードをドラッグして配置";
   let html =
     '<header><div class="row">' +
     clock +
@@ -398,9 +405,7 @@ function hideUI() {
     esc(s.word) +
     "</strong>" +
     buttons +
-    "</div><small>" +
-    hint +
-    "</small>" +
+    "</div>" +
     source() +
     '</header><div class="paper hiding" style="--n:' +
     s.c.width +
@@ -956,7 +961,7 @@ function playCall() {
     node.classList.add(hit ? "hit" : "miss");
     node.insertAdjacentHTML(
       "beforeend",
-      `<div class="rays"></div><div class="ring"></div><div class="verdict"><strong>${hit ? "捕獲！" : "確保失敗！"}</strong><b>${shield ? `<span class="shatter" aria-hidden="true"><img src="${clubIcon}"><img src="${clubIcon}"></span>` : ""}${esc(detail)}</b></div>`,
+      `<div class="rays"></div><div class="ring"></div><div class="reaction">${hit ? happyOni : sadOni}</div><div class="verdict"><strong>${hit ? "確保成功！" : "確保失敗！"}</strong><b>${shield ? `<span class="shatter" aria-hidden="true"><img src="${clubIcon}"><img src="${clubIcon}"></span>` : ""}${esc(detail)}</b></div>`,
     );
     for (let i = 0; i < 18; i++) {
       const chip = document.createElement("i");

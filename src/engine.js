@@ -178,6 +178,11 @@ function state(r, p) {
     active: r.results?.active ?? hidden(r).length,
     caught: r.results?.caught ?? hidden(r).filter((q) => q.caught).length,
   });
+  if (f === "seek") {
+    // Only disclose the first character of already caught words.
+    s.caughtCells = hidden(r).filter(q => q.caught).map(q =>
+      q.first + ":" + r.kinds[q.first].indexOf("word"));
+  }
   if (p !== 鬼 || f === "result") {
     const ownOnly = f === "seek" && c.showAllies === false;
     const visible = (grid) =>
