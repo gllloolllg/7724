@@ -1699,3 +1699,8 @@ oni-slot time.warn { color:#ff9a86; }
 .guide .term { color: #36c; }
 .guide b.term { font-size: inherit; font-weight: 700; }
 .help-modal > button { background: #f8f9fa; color: #202122; border: 1px solid #a2a9b1; border-radius: 3px; box-shadow: none; }
+
+.lobby-settings { margin: 20px 0 0; }
+.lobby-settings + [data-a="start"] { display: none; }
+.lobby-settings[open] + [data-a="start"] { display: block; margin-top: 18px; }
+.lobby-leave { display: block; margin-top: 30px; }

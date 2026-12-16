@@ -214,7 +214,7 @@ function patchVotes(next) {
       button.setAttribute("aria-pressed", String(button.dataset.a ===
         (next.volunteer ? "volunteer" : "equal")));
     if (rows.length === 1)
-      $("[data-a=start]").textContent = startLabel(true, next.people[0].v);
+      updateSoloLabels(next.people[0].v);
     return true;
   }
   next.people.forEach((p, i) => {
@@ -224,7 +224,7 @@ function patchVotes(next) {
         .querySelector(".oni-switch")
         .setAttribute("aria-checked", String(!!p.v));
       if (rows.length === 1)
-        $("[data-a=start]").textContent = startLabel(true, p.v);
+        updateSoloLabels(p.v);
     } else if (p.v)
       rows[i]
         .querySelector("small")
@@ -232,6 +232,10 @@ function patchVotes(next) {
     else rows[i].querySelector(".oni-mark")?.remove();
   });
   return true;
+}
+function updateSoloLabels(voted) {
+  for (const button of main.querySelectorAll("[data-a=start]:not([aria-busy])"))
+    button.textContent = startLabel(true, voted);
 }
 function startLabel(solo, voted) {
   return solo
@@ -285,21 +289,22 @@ function setting(k) {
 function lobby() {
   const host = s.host === s.me,
     solo = s.people.length === 1,
-    voted = !!s.people.find((p) => p.id === s.me).v;
+    voted = !!s.people.find((p) => p.id === s.me).v,
+    start = btn("start", startLabel(solo, voted));
   return `${online ? `<section class="center"><h3>友だちを招待</h3><img class="qr" alt="参加用QRコード" ><div class="invite">${btn("share", "共有する")}</div></section>` : ""}
  <section><div class="roster-head"><h3>参加者　${s.people.length} / ${s.c.maxPlayers}</h3>${host ? btn("askScores", "リセット", "secondary", !s.people.some((p) => p.total)) : ""}</div>${list()}</section>
  ${
    host
-     ? `<details ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
+     ? `${start}<details class="lobby-settings" ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
        <div class="oni-setting">鬼の選択
          <div class="oni-mode" role="group" aria-label="鬼の選択">
            <button data-a="equal" aria-pressed="${!s.volunteer}">均等</button>
            <button data-a="volunteer" aria-pressed="${s.volunteer}">立候補</button>
          </div>
-       </div>${Object.keys(labels).map(setting).join("")}</div></details>`
-     : ""
+       </div>${Object.keys(labels).map(setting).join("")}</div></details>${start}`
+     : "ホストの開始を待っています"
  }
- ${host ? btn("start", startLabel(solo, voted)) : "ホストの開始を待っています"}${btn("leave", "退出", "plain")}`;
+ ${btn("leave", "退出", "plain lobby-leave")}`;
 }
 function source() {
   return `<div class="notice">ゲーム用に抜粋・改変した記事です。架空の情報を含み、事実確認には使用できません。Wikipedia・ウィキメディア財団の非公式ゲームです。<br>${s.live ? `出典　日本語版Wikipedia「<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(s.title)}">${esc(s.title)}</a>」の投稿者（<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/w/index.php?oldid=${s.rev}">取得版</a>）・改変版とも <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>` : "オリジナル練習記事「喫茶店」"}</div>`;

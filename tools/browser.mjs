@@ -20,7 +20,7 @@ async function page(name, path) {
 }
 const click = (p, a) => p.click('[data-a="' + a + '"]');
 async function doubleTap(p, action) {
-  const result = await p.locator(`[data-a="${action}"]`).evaluate(button => {
+  const result = await p.locator(`[data-a="${action}"]:visible`).last().evaluate(button => {
     button.click();
     button.click();
     return [button.disabled, button.textContent];
@@ -69,12 +69,21 @@ try {
   console.log("offline ok");
   const a = await page("鬼", "?emulator");
   await doubleTap(a, "create");
+  const starts = a.locator("[data-a=start]:visible");
+  await a.waitForSelector("summary");
+  assert.equal(await starts.count(), 1);
+  assert.equal(await a.locator(".lobby-leave").evaluate(el => getComputedStyle(el).marginTop), "30px");
   await a.click("summary");
+  assert.equal(await starts.count(), 2);
   assert.equal(await a.locator(".oni-switch").count(), 0);
   await doubleTap(a, "volunteer");
   await a.waitForSelector(".oni-switch");
   await doubleTap(a, "vote");
   await a.waitForSelector(".oni-switch[aria-checked=true]");
+  assert.deepEqual(await starts.allTextContents(), ["1人でテスト（鬼）", "1人でテスト（鬼）"]);
+  await a.click("summary");
+  assert.equal(await starts.count(), 1);
+  await a.click("summary");
   console.log("created");
   const b = await page("枝", "?emulator" + new URL(a.url()).hash);
   await doubleTap(b, "join");
