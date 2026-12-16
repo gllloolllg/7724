@@ -612,7 +612,11 @@ document.onbeforeinput = (e) => {
   }
 };
 document.oninput = (e) => {
-  if (editing && e.target.isContentEditable && !e.isComposing) update();
+  if (editing && e.target.matches(".writing [role=textbox]")) {
+    // Let the IME grow beyond the empty plus button without rewriting its text.
+    if (e.isComposing) e.target.parentElement.classList.remove("empty");
+    else update();
+  }
   const input = e.target,
     k = input.dataset.k;
   if (!k) return;
@@ -627,9 +631,10 @@ document.oninput = (e) => {
     input.setAttribute("aria-valuetext", label);
   }
 };
-document.oncompositionend = (e) => {
-  if (editing && e.target.isContentEditable) update();
-};
+document.addEventListener("compositionend", (e) => {
+  // Chromium can send the last input with isComposing still true.
+  if (editing && e.target.matches(".writing [role=textbox]")) update();
+});
 function bubble(t, a, label) {
   $(".bubble")?.remove();
   if (!t) return;

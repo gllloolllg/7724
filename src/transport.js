@@ -56,6 +56,7 @@ export function io() {
     control,
     live = {},
     stopInbox,
+    stopSignal,
     connected = true,
     lastView,
     lastAt = 0,
@@ -86,6 +87,7 @@ export function io() {
       }
       const [op, b] = args;
       if (op === "view") {
+        if (online && !connected) return;
         const v = json(b);
         if (lastView === v) return;
         if (b && now() - lastAt < 450) return;
@@ -116,6 +118,8 @@ export function io() {
         }
         if (!s) return;
         if (phase !== s.phase) {
+          stopSignal?.();
+          stopSignal = undefined;
           lastView = undefined;
           lastGain = 0;
           lastAt = 0;
@@ -135,6 +139,16 @@ export function io() {
         }
         s.time = now();
         fire("state", s);
+        // The signal is members-only. Subscribe once the board is mounted,
+        // so the initial snapshot includes any movement during loading.
+        if (online && phase === "seek" && !stopSignal) {
+          stopSignal = onValue(here("signal"), (snap) => {
+            if (snap.exists()) event(JSON.parse(snap.val()));
+          }, () => {
+            stopSignal = undefined;
+            fire("note", "鬼の視界を取得できません。再接続してください");
+          });
+        }
         const fresh = (calls || []).filter(
           (c) => c.seq > callSeq && now() - c.at < 6000,
         );
@@ -433,6 +447,7 @@ export function io() {
       fire("token", { code, key: me });
       onValue(ref(db, ".info/connected"), async (snap) => {
         connected = socket.connected = !!snap.val();
+        lastView = undefined;
         if (!connected) {
           fire("disconnect");
           return;
@@ -468,10 +483,9 @@ export function io() {
           if (now() - e.at < 3000) fire("note", e.text);
         }
       });
-      for (const k of ["signal", "gains/" + me])
-        onValue(here(k), (x) => {
-          if (x.exists()) event(JSON.parse(x.val()));
-        });
+      onValue(here("gains/" + me), (x) => {
+        if (x.exists()) event(JSON.parse(x.val()));
+      });
 
       if (invite)
         await push(here("inbox"), {

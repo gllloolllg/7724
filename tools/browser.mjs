@@ -59,6 +59,24 @@ try {
   assert.equal(await x.textContent("#r"), "再入力");
   await click(x, "cancel");
   console.log("touch editor ok");
+  await x.setViewportSize({width:1280,height:800});
+  await click(x, "edit");
+  await click(x, "clearEdit");
+  const ime = await x.context().newCDPSession(x);
+  for (const side of ["l","r"]) {
+    await x.click('[data-field="' + side + '"]');
+    for (const text of ["ｋ","か","かんじ","漢字変換"]) {
+      await ime.send("Input.imeSetComposition", {text,selectionStart:text.length,selectionEnd:text.length});
+      assert.equal(await x.locator("#"+side).evaluate(el=>el.parentElement.classList.contains("empty")), false);
+    }
+    await ime.send("Input.insertText", {text:"漢字変換"});
+  }
+  assert.equal(await x.textContent("#count"), "追加可能：22文字");
+  await click(x, "save");
+  await click(x, "edit");
+  for(const side of ["l","r"]) assert.equal(await x.textContent("#"+side),"漢字変換");
+  await click(x,"cancel");
+  console.log("IME composition ok");
   await click(x, "ok");
   await x.waitForSelector(".chase");
   await x.waitForSelector(".view-frame");
@@ -127,6 +145,14 @@ try {
   await a.waitForSelector(".chase", { state: "detached" });
   await b.waitForSelector(".gain");
   console.log("gain ok");
+  const frame = b.locator(".view-frame");
+  await frame.waitFor();
+  const top = await frame.evaluate(el=>el.offsetTop);
+  await a.locator(".reader").evaluate(el=>el.scrollTop=210);
+  await b.waitForFunction(y=>document.querySelector(".view-frame")?.offsetTop>y,top);
+  await a.locator(".reader").evaluate(el=>el.scrollTop=0);
+  await b.waitForFunction(y=>document.querySelector(".view-frame")?.offsetTop===y,top);
+  console.log("invited player sees moving frame");
   for (const p of [a,b]) assert.equal(await p.innerText(".clubs"), "×2");
   await a.locator(".line span").nth(50).click();
   await doubleTap(a, "guess");
