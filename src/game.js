@@ -1246,32 +1246,32 @@ document.onclick = async (e) => {
         <button class="plain" data-a="close" aria-label="閉じる" autofocus>×</button>
       </div>
       <article class="guide">
-        <h3>むっちゃナナフシとは</h3>
-        <p>このゲームは、Wikipediaの文章の中で遊ぶかくれんぼ！ ナナフシはこっそり自分のワードを紛れ込ませて、鬼はそれを見つけよう。</p>
+        <h3>むっちゃナナフシとは<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
+        <p>このゲームは、<span class="term">Wikipedia</span>の文章の中で遊ぶかくれんぼ！ <strong>ナナフシ</strong>はこっそり自分のワードを紛れ込ませて、<strong>鬼</strong>はそれを見つけよう。</p>
         <p>たとえば「夏の夜空に大きな<strong>たこ焼き</strong>が咲いた」。さて、どの言葉が怪しい？</p>
-        <h3>ルームの作成</h3>
-        <p>名前を入れて「ルームをつくる」を押そう。友だちにはQRコードを読み取ってもらうか、「共有する」から招待リンクを送ってね。</p>
-        <p>ホストは「ゲーム設定」で制限時間や編集できる文字数、鬼の選び方を変えられるよ。</p>
+        <h3>ルームの作成<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
+        <p>名前を入れて「<strong>ルームをつくる</strong>」を押そう。友だちには<span class="term">QRコード</span>を読み取ってもらうか、「共有する」から<span class="term">招待リンク</span>を送ってね。</p>
+        <p>ホストは「<span class="term">ゲーム設定</span>」で制限時間や編集できる文字数、鬼の選び方を変えられるよ。</p>
         <ul>
           <li><strong>均等</strong>　まだ鬼をしていない人から抽選。全員が1回ずつ担当したら、もう一周！</li>
           <li><strong>立候補</strong>　鬼になりたい人は自分の名前の横の鬼をタップ。希望者の中から1人を抽選するよ。希望者がいなければ全員が候補だよ。</li>
         </ul>
-        <h3>ナナフシプレイヤーの操作</h3>
+        <h3>ナナフシプレイヤーの操作<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
         <p>画面上のワードを文章になじませて、最後まで鬼の目をごまかそう！</p>
         <ol>
-          <li>ワードを変えたいときは、置く前に「変身」を押そう。</li>
+          <li>ワードを変えたいときは、置く前に「<span class="term">変身</span>」を押そう。</li>
           <li>文章をタップしてワードを置こう。別の場所をタップするか、ドラッグすると移動できるよ。</li>
-          <li>「前後の文字を変える」を押して、「＋」で文字を追加。「削除」でワードのすぐ隣から1文字ずつ消せるよ。</li>
-          <li>編集できたら「完了」を押して、最後に<strong>「OK」で擬態確定！</strong></li>
+          <li>「<span class="term">前後の文字を変える</span>」を押して、「＋」で文字を追加。「<span class="term">削除</span>」でワードのすぐ隣から1文字ずつ消せるよ。</li>
+          <li>編集できたら「<strong>完了</strong>」を押して、最後に<strong>「OK」で擬態確定！</strong></li>
         </ol>
-        <p>時間切れになると、置いたワードとルール内の編集が自動で確定。置いていないと0点だから、まずは場所を決めよう。</p>
-        <h3>鬼プレイヤーの操作</h3>
-        <p>みんなが隠れている間は「鬼スロット」で運試し！ SPINで絵柄をそろえて、ゲージが満タンになると金棒を1本ゲット。最大3本まで持てるよ。</p>
-        <p>捜索が始まったら文章を読んで、違和感のある単語をタップ。「指摘」を押して、ナナフシを確保しよう！</p>
-        <p>外すと残り時間が減るよ。金棒があれば自動で1本使って、1回分のペナルティを回避できる！</p>
-        <h3>得点</h3>
-        <p><strong>ナナフシ</strong>　自分のワードが鬼の視界に入っている間は、1秒ごとに1点。逃げ切るとさらに100点！ この2つの点数はゲーム設定で変更できるよ。</p>
-        <p><strong>鬼</strong>　隠れたナナフシのうち、確保した割合に応じて最大100点。全員確保でさらに50点、合計150点！</p>
+        <p><span class="term">時間切れ</span>になると、置いたワードとルール内の編集が自動で確定。置いていないと0点だから、まずは場所を決めよう。</p>
+        <h3>鬼プレイヤーの操作<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
+        <p>みんなが隠れている間は「<strong>鬼スロット</strong>」で運試し！ <span class="term">SPIN</span>で絵柄をそろえて、ゲージが満タンになると<strong>金棒</strong>を1本ゲット。最大3本まで持てるよ。</p>
+        <p>捜索が始まったら文章を読んで、違和感のある単語をタップ。「<strong>指摘</strong>」を押して、ナナフシを確保しよう！</p>
+        <p>外すと残り時間が減るよ。<strong>金棒</strong>があれば自動で1本使って、1回分の<strong>ペナルティを回避</strong>できる！</p>
+        <h3>得点<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
+        <p><strong>ナナフシ</strong>　自分のワードが<span class="term">鬼の視界</span>に入っている間は、<span class="term">1秒ごとに1点</span>。逃げ切るとさらに<span class="term">100点</span>！ この2つの点数は<span class="term">ゲーム設定</span>で変更できるよ。</p>
+        <p><strong>鬼</strong>　隠れたナナフシのうち、確保した割合に応じて最大<span class="term">100点</span>。<span class="term">全員確保</span>でさらに50点、合計<strong>150点</strong>！</p>
       </article>
       ${btn("close", "わかった")}`);
     $("dialog").className = "help-modal";

@@ -1,4 +1,4 @@
-const cacheName = "7724-2db9787eddb2ce61";
+const cacheName = "7724-d38ac185b19ac5f8";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

@@ -1653,8 +1653,13 @@ oni-slot time.warn { color:#ff9a86; }
 }
 
 .help-modal {
-  width: min(94vw, 560px);
-  padding-top: 0;
+  width: min(95vw, 660px);
+  padding: 0 clamp(14px, 4vw, 28px) 20px;
+  background: white;
+  color: #202122;
+  border: 1px solid #a2a9b1;
+  border-radius: 6px;
+  box-shadow: 0 8px 28px #0003;
   overscroll-behavior: contain;
 }
 .guide-head {
@@ -1663,21 +1668,34 @@ oni-slot time.warn { color:#ff9a86; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
-  background: #fffdf7;
-  border-bottom: 2px solid var(--ink);
+  padding: 6px 0 2px;
+  background: white;
+  border-bottom: 1px solid #a2a9b1;
 }
-.guide-head h2 { margin: 0; font-size: 22px; }
-.guide-head button.plain { width: 44px; font-size: 24px; padding: 0; text-decoration: none; }
-.guide { font-size: 16px; font-weight: 500; line-height: 1.75; }
-.guide h3 {
-  margin: 22px 0 10px;
-  font-size: clamp(16px, 4.5vw, 19px);
+.guide-head h2, .guide h3 {
+  color: #000;
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-weight: 400;
   line-height: 1.45;
-  border-left: 6px solid #65bb46;
-  padding-left: 9px;
+}
+.guide-head h2 { margin: 0; font-size: 1.85rem; }
+.guide-head button.plain { width: 44px; font-size: 24px; padding: 0; text-decoration: none; color: #202122; }
+.guide { font-size: 1rem; font-weight: 400; line-height: 1.7; }
+.guide h3 {
+  margin: 1.1em 0 .4em;
+  font-size: clamp(1.2rem, 5.5vw, 1.5rem);
+  border-bottom: 1px solid #a2a9b1;
+  text-wrap: balance;
+}
+.guide .edit-label {
+  display: inline-block;
+  margin-left: .65em;
+  white-space: nowrap;
+  font: 400 .8125rem system-ui, sans-serif;
+  color: #202122;
 }
 .guide ul, .guide ol { padding-left: 1.5em; }
-.guide li { margin-bottom: 8px; }
-.guide li::marker { color: #19613c; font-weight: 900; }
-.guide strong { font-weight: 800; background: linear-gradient(transparent 62%, #d6f7b8 62%); }
+.guide li { margin-bottom: .35em; }
+.guide .term, .guide strong { color: #36c; }
+.guide strong { font-weight: 700; }
+.help-modal > button { background: #f8f9fa; color: #202122; border: 1px solid #a2a9b1; border-radius: 3px; box-shadow: none; }
