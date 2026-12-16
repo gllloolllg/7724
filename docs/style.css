@@ -210,6 +210,10 @@ strong {
   width: auto;
   flex: auto;
 }
+section.center:has(> .qr) {
+  border: none;
+  box-shadow: none;
+}
 .qr {
   width: 150px;
   display: block;
