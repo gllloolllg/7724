@@ -1606,3 +1606,28 @@ header .swap small {
   min-height: 38px;
 }
 .oni-mode button[aria-pressed=false] { color: #53695f; font-weight: 500; }
+
+main.slot-screen { max-width:none; padding:0; }
+body:has(.slot-screen) { background:#211741; }
+oni-slot time { font:inherit; color:#fff4d6; }
+oni-slot time.warn { color:#ff9a86; }
+.clubs {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  background:#dedee2;
+  padding:1px 8px 1px 3px;
+  border:2px solid #48271e;
+  border-radius:12px;
+  font:bold 19px system-ui;
+  color:#48271e;
+}
+.clubs.owned { background:#fff1af; }
+.clubs img { width:29px; height:29px; }
+.shatter { display:block; position:relative; width:64px; height:64px; margin:auto; }
+.shatter img { position:absolute; inset:0; width:100%; filter:drop-shadow(0 0 8px gold); clip-path:polygon(0 0,100% 0,100% 50%,55% 50%,43% 42%,39% 55%,0 55%); animation:split-club 1s .2s forwards; }
+.shatter img+img { clip-path:polygon(0 100%,100% 100%,100% 50%,55% 50%,43% 42%,39% 55%,0 55%); --split:-1; }
+@keyframes split-club {
+  30% { transform:scale(1.35); }
+  to { transform:translateX(calc(var(--split,1)*75px)) rotate(calc(var(--split,1)*65deg)); opacity:0; }
+}

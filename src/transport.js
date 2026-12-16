@@ -283,7 +283,7 @@ export function io() {
         }
         if (r.paused) throw Error("鬼の再接続を待っています");
         await action(r, p, op, b);
-        if (op === "edit") u.checkpoint = true;
+        if (op === "edit" || op === "club") u.checkpoint = true;
         if (op === "join") u["notice/" + id] = null;
         if (op === "leave" && !r.people.includes(p)) {
           if (!online) {

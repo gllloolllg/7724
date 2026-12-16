@@ -1,3 +1,4 @@
+import {mountSlot, clubIcon} from "./slot.js";
 import { choices } from "./settings.js";
 import { phaseChanged } from "./pwa.js";
 import { io, online } from "./transport.js";
@@ -323,14 +324,19 @@ function highlight(i, k) {
     ? "background:" + color(id) + "32"
     : "background:" + color(id) + ";color:white";
 }
+function readyCount(state) {
+  return state.people.filter(p => p.ok).length + "/" + (state.people.length - 1);
+}
 function play() {
   const h = s.phase === "hide";
-  if (h && oni)
-    return `<section class="center"><h2>あなたは鬼です</h2>${clock}<p>ナナフシが文章に隠れています</p>準備完了　${s.people.filter((p) => p.ok).length} / ${s.people.length - 1}${list()}</section>`;
+  if (h && oni) {
+    main.className = "slot-screen";
+    return `<oni-slot><time slot="time"></time><span slot="ready">${readyCount(s)}</span></oni-slot>`;
+  }
   main.className = "play";
   if (h) return hideUI();
-  return `<header><div class="row">${clock}<small>確保　${s.caught}/${s.active}</small>${oni ? "鬼 ・ 確保失敗 −" + s.c.penalty + "秒" : ""}</div>
- ${oni ? "<small>怪しい単語をタップして指摘</small>" : `<div class="people">${s.players.map((p) => `<span style="${p.word ? `background:${color(p.id)};color:white` : ""}">${p.id === s.me ? "自分" : esc(p.name)}${p.word ? "・" + esc(p.word) : ""} ${!p.placed ? "未擬態" : p.caught ? "捕獲" : "潜伏"}</span>`).join("")}</div>`}${source()}</header>
+  return `<header><div class="row">${clock}<small>確保　${s.caught}/${s.active}</small><span class="clubs ${s.clubs ? "owned" : ""}"><img src="${clubIcon}" alt="金棒">×${s.clubs ?? 0}</span></div>
+ ${oni ? `<small>怪しい単語をタップして指摘 ・ 確保失敗 −${s.c.penalty}秒</small>` : `<div class="people">${s.players.map((p) => `<span style="${p.word ? `background:${color(p.id)};color:white` : ""}">${p.id === s.me ? "自分" : esc(p.name)}${p.word ? "・" + esc(p.word) : ""} ${!p.placed ? "未擬態" : p.caught ? "捕獲" : "潜伏"}</span>`).join("")}</div>`}${source()}</header>
  <div class="paper" style="--n:${s.c.width}"><h2>${esc(s.title)}</h2>${s.rows.map((r, i) => `<div class="line ${s.rows[i - 1]?.i !== r.i ? "start" : ""} ${r.head ? "head" : ""} ${s.edit?.i === r.i ? "mine" : s.locks?.includes(r.i) ? "locked" : ""}" data-row="${i}">${r.x.map((x, k) => `<span data-id="${r.ids[k]}" style="${highlight(i, k)}">${esc(x)}</span>`).join("")}</div>`).join("")}</div>`;
 }
 const diff = (a) =>
@@ -934,7 +940,7 @@ const pendingCalls = [];
 let playingCall = false;
 function playCall() {
   if (playingCall || !pendingCalls.length) return;
-  const { target, hit, penalty } = pendingCalls.shift();
+  const { target, hit, penalty, shield } = pendingCalls.shift();
   playingCall = true;
   const node = document.createElement("div");
   node.className = "impact";
@@ -943,7 +949,7 @@ function playCall() {
     ? hit.id === s.me
       ? "あなたが捕まった！"
       : hit.name + " を捕獲！"
-    : penalty
+    : shield ? "ペナルティ回避！" : penalty
       ? "−" + penalty + "秒"
       : "時間減少なし";
   node.innerHTML = `<div class="callout">${oniFace}<span>鬼の指摘！</span><strong>「${esc(target)}」</strong></div>`;
@@ -952,7 +958,7 @@ function playCall() {
     node.classList.add(hit ? "hit" : "miss");
     node.insertAdjacentHTML(
       "beforeend",
-      `<div class="rays"></div><div class="ring"></div><div class="verdict"><strong>${hit ? "捕獲！" : "確保失敗！"}</strong><b>${esc(detail)}</b></div>`,
+      `<div class="rays"></div><div class="ring"></div><div class="verdict"><strong>${hit ? "捕獲！" : "確保失敗！"}</strong><b>${shield ? `<span class="shatter" aria-hidden="true"><img src="${clubIcon}"><img src="${clubIcon}"></span>` : ""}${esc(detail)}</b></div>`,
     );
     for (let i = 0; i < 18; i++) {
       const chip = document.createElement("i");
@@ -1088,6 +1094,13 @@ socket.on("state", (next) => {
       "beforeend",
       '<div class="paused">鬼の再接続を待っています</div>',
     );
+  if (next.phase === "hide" && next.me === next.oni && $("oni-slot") && next.hideAt === s?.hideAt) {
+    s = next;
+    offset = s.time - Date.now();
+    $('[slot="ready"]').textContent = readyCount(s);
+    tick();
+    return;
+  }
   const previous = s;
   if (s?.phase === "lobby" && next.phase === "lobby" && patchVotes(next)) {
     s = next;
@@ -1127,6 +1140,11 @@ socket.on("state", (next) => {
         : s.phase === "result"
           ? result()
           : play();
+  if ($("oni-slot")) {
+    mountSlot($("oni-slot"), s,
+      () => !s.paused && socket.connected && (s.end == null || Date.now()+offset < s.end),
+      count => act("club", {round:s.hideAt, count}));
+  }
   mountArticle(oldTop);
   if (!changed && s.phase === "hide" && !oni) {
     if (previous.word !== s.word) $(".badge")?.classList.add("transformed");

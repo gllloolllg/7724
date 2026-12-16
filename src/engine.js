@@ -134,6 +134,7 @@ function layout(r, merged) {
 function state(r, p) {
   const { phase: f, code, c, end, people, 鬼, a } = r;
   const s = {
+    clubs: f === "seek" || (f === "hide" && p === 鬼) ? 鬼?.clubs ?? 0 : undefined,
     volunteer: !!r.volunteer,
     paused: r.paused,
     phase: f,
@@ -336,10 +337,12 @@ function guess(r) {
   const target = r.rows
     .flatMap((row) => row.x.filter((_, k) => row.ids[k] === r.sel))
     .join("");
+  const shield = !q && r.c.penalty > 0 && r.鬼.clubs > 0;
   const event = {
+    shield,
     target,
     hit: q ? { id: q.id, name: q.name } : null,
-    penalty: q ? 0 : r.c.penalty,
+    penalty: q || shield ? 0 : r.c.penalty,
   };
   r.seq++;
   r.msg = null;
@@ -352,7 +355,8 @@ function guess(r) {
 
     if (hidden(r).every((p) => p.caught)) return finish(r);
   } else {
-    if (penalty(r)) return finish(r, true);
+    if (shield) r.鬼.clubs--;
+    else if (penalty(r)) return finish(r, true);
   }
   send(r);
 }
@@ -372,6 +376,15 @@ export function chooseOni(r) {
 async function action(r, p, type, b) {
   const host = p === r.people[0],
     oni = p === r.鬼;
+  if (type === "club" && oni) {
+    // A final draw may arrive during the search intro. Never refill during play.
+    if (r.phase !== "hide" && !(r.phase === "seek" && now() < r.seekAt)) return;
+    if (b?.round !== r.hideAt || !Number.isInteger(b.count) ||
+        b.count <= (p.clubs ?? 0) || b.count > 3) return;
+    p.clubs = b.count;
+    if (r.phase === "seek") send(r);
+    return;
+  }
   if (type === "leave" && ["lobby", "result"].includes(r.phase)) {
     r.people = r.people.filter((q) => q !== p && !q.bot);
     send(r);

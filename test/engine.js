@@ -124,3 +124,41 @@ test("equal turns survive lobby resets and adjudicator transfers", async () => {
   await action(r, r.people[0], "oniMode", false);
   assert(!r.people[1].v);
 });
+
+test("club rewards are private until search and cancel one timed penalty each", async () => {
+  const r = room("slot", "a", "鬼");
+  join(r, "b", "枝");
+  const [a,b] = r.people;
+  await action(r,a,"oniMode",true);
+  await action(r,a,"vote");
+  await action(r,a,"start",{...r.c,penalty:10});
+  const reward = (p,count,round=r.hideAt) => action(r,p,"club",{count,round});
+  await reward(b,1);
+  await reward(a,1,r.hideAt-1);
+  await reward(a,4);
+  assert.equal(state(r,a).clubs,0);
+  await reward(a,1);
+  await reward(a,1);
+  assert.equal(state(r,a).clubs,1);
+  assert.equal(state(r,b).clubs,undefined);
+  const i=r.a.p.findIndex(x=>!x.startsWith("#"));
+  await action(r,b,"lock",{i,at:0});
+  await action(r,b,"ok",b.edit);
+  assert.equal(state(r,b).clubs,1);
+  const end=r.end;
+  align(2500);
+  try {
+    await reward(a,3);
+    const miss = async () => {
+      await action(r,a,"select",r.segments.findIndex(set=>!set.size));
+      await action(r,a,"guess");
+    };
+    await miss();
+    assert.equal(r.end,end);
+    assert.equal(state(r,b).clubs,0);
+    assert.equal(r.calls.at(-1).shield,true);
+    await miss();
+    assert.equal(r.end,end-10000);
+    assert.equal(r.calls.at(-1).penalty,10);
+  } finally {align(0)}
+});

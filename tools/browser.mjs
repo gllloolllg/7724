@@ -71,6 +71,18 @@ try {
   await doubleTap(a, "start");
   await Promise.all([a.click(".reveal"), b.click(".reveal")]);
   console.log("started");
+  assert.equal(await b.locator("oni-slot").count(), 0);
+  assert.equal(await b.locator(".clubs").count(), 0);
+  await a.waitForSelector("oni-slot #spin");
+  const jackpot = () => a.locator("oni-slot #spin").evaluate(button => {
+    const random = Math.random;
+    try {
+      Math.random = () => 0;
+      button.click();
+      button.click();
+    } finally { Math.random = random; }
+  });
+  await jackpot();
   await doubleTap(b, "swap");
   await b.waitForSelector('[data-a="swap"]:enabled');
   await b.locator("[data-pos]").first().click();
@@ -79,11 +91,21 @@ try {
   await b.waitForSelector('[data-a="swap"]:enabled');
   await b.locator("[data-pos]").first().click();
   await b.waitForSelector('[data-a="ok"]');
+  await a.waitForSelector("oni-slot #stock.owned");
+  assert.equal(await a.innerText("oni-slot #count"), "1");
+  await jackpot();
   await doubleTap(b, "ok");
   await a.waitForSelector(".chase");
   await a.waitForSelector(".chase", { state: "detached" });
   await b.waitForSelector(".gain");
   console.log("gain ok");
+  for (const p of [a,b]) assert.equal(await p.innerText(".clubs"), "×2");
+  await a.locator(".line span").nth(50).click();
+  await doubleTap(a, "guess");
+  await Promise.all([a.waitForSelector(".shatter"), b.waitForSelector(".shatter")]);
+  for (const p of [a,b]) assert.equal(await p.innerText(".clubs"), "×1");
+  await a.waitForSelector(".impact", {state:"detached"});
+  console.log("slot carry and shield ok");
   await a.locator(".line span").first().click();
   await doubleTap(a, "guess");
   await a.waitForSelector(".hunter-score");
