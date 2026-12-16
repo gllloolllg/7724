@@ -4,9 +4,9 @@ const br = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
-const url = "http://127.0.0.1:3520/";
+const url = process.env.TEST_URL || "http://127.0.0.1:3520/";
 async function page(name, path) {
-  const p = await br.newPage({ viewport: { width: 390, height: 800 } });
+  const p = await br.newPage({ hasTouch: true, viewport: { width: 390, height: 800 } });
   p.setDefaultTimeout(13000);
   p.on("pageerror", (e) => console.log(name, e.stack.slice(0, 400)));
   p.on("console", (e) => {
@@ -40,6 +40,25 @@ try {
   await click(x, "start");
   await x.click(".reveal");
   await x.locator("[data-pos]").first().click();
+  await click(x, "edit");
+  assert.equal(await x.locator("[role=textbox]:focus").count(), 0);
+  for (const [side, value] of [["l", "前"], ["r", "後"]]) {
+    await x.locator('[data-field="' + side + '"]').tap();
+    await x.waitForTimeout(350);
+    assert.equal(await x.evaluate(() => document.activeElement.id), side);
+    await x.keyboard.insertText(value);
+    assert.equal(await x.textContent("#" + side), value);
+  }
+  await click(x, "save");
+  await click(x, "edit");
+  assert.equal(await x.textContent("#l"), "前");
+  assert.equal(await x.textContent("#r"), "後");
+  await click(x, "clearEdit");
+  await x.locator('[data-field="r"]').tap();
+  await x.keyboard.insertText("再入力");
+  assert.equal(await x.textContent("#r"), "再入力");
+  await click(x, "cancel");
+  console.log("touch editor ok");
   await click(x, "ok");
   await x.waitForSelector(".chase");
   await x.waitForSelector(".view-frame");

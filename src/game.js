@@ -111,6 +111,7 @@ function dialog(body) {
   $("dialog").showModal();
 }
 function home(join = !!code) {
+  phaseChanged("title");
   main.className = "home";
   if (!online) join = false;
   main.innerHTML =
@@ -135,6 +136,7 @@ window.addEventListener("hashchange", () => {
 function enterRoom(request) {
   if (joining) return;
   joining = true;
+  phaseChanged("joining");
   const button = request.code ? $('[data-a="join"]') : $('[data-a="create"]');
   button.disabled = true;
   button.setAttribute("aria-busy", "true");
@@ -460,13 +462,8 @@ function marked(ops, k) {
     .join("");
 }
 function field(id) {
-  return (
-    '<span id="' +
-    id +
-    '" role="textbox" aria-label="ワードの' +
-    (id === "l" ? "前" : "後") +
-    '" contenteditable="plaintext-only" spellcheck="false"></span>'
-  );
+  const label = id === "l" ? "ワードの前" : "ワードの後";
+  return `<span class="insert-field"><span id="${id}" role="textbox" aria-label="${label}" contenteditable="plaintext-only" spellcheck="false"></span><button type="button" class="insert-plus" data-field="${id}" aria-label="${label}に追加">＋</button></span>`;
 }
 // Keep the indicator outside both editable spans so it never enters the draft.
 function drawEditCaret() {
@@ -540,6 +537,8 @@ function sides() {
 function update() {
   const c = context(draft);
   const extra = (id) => $("#" + id).textContent;
+  for (const id of ["l", "r"])
+    $("#" + id).parentElement.classList.toggle("empty", !extra(id));
   const add = [...extra("l"), ...extra("r")].length,
     remove = draft.dl + draft.dr;
   draft.l = [...c.l].slice(0, [...c.l].length - draft.dl).join("") + extra("l");
@@ -764,17 +763,6 @@ function move() {
   });
 }
 document.onpointerdown = (e) => {
-  if (
-    editing &&
-    e.target.matches(".writing [role=textbox]") &&
-    !e.target.textContent
-  ) {
-    e.preventDefault();
-    e.target.focus();
-    getSelection().collapse(e.target, 0);
-    drawEditCaret();
-    return;
-  }
   if (!e.target.closest(".grip") || drag) return;
   e.preventDefault();
   drag = {
@@ -1226,6 +1214,14 @@ window.onresize = () => {
 document.onclick = async (e) => {
   const t = e.target.closest("button, [data-id], [data-pos]");
   if (!t) return;
+  // Focus synchronously in the completed tap, within Safari's user gesture.
+  if (editing && t.matches(".insert-plus")) {
+    const input = document.getElementById(t.dataset.field);
+    input.focus();
+    getSelection().collapse(input, 0);
+    drawEditCaret();
+    return;
+  }
   const a = t.dataset.a;
   if (pending && main.contains(t)) return;
   if (!a) {
