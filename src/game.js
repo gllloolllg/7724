@@ -13,7 +13,7 @@ const $ = (s) => document.querySelector(s),
 const labelsWhileWaiting = new Map(Object.entries({
   start: "開始中…", reset: "移動中…", leave: "退出中…", endTest: "終了中…",
   ok: "送信中…", release: "解除中…", guess: "指摘中…", clearScores: "",
-  swap: "", vote: "", oniMode: "",
+  practice: "", swap: "", vote: "", oniMode: "",
 }));
 let pending;
 function markPending() {
@@ -62,6 +62,7 @@ function received(next) {
       if (!next.volunteer || !!me.v !== !!previous.v) unlock();
       break;
     }
+    case "practice": if (next.c.practice !== s.c.practice) unlock(); break;
     case "oniMode": if (next.volunteer !== s.volunteer) unlock(); break;
     case "swap": if (next.left !== pending.left) unlock(); break;
     case "ok": if (me.ok) unlock(); break;
@@ -209,6 +210,7 @@ const sadOni = oniHead + `
 const volunteerMark = `<span class="oni-mark" role="img" aria-label="鬼を希望">${oniFace}</span>`;
 function patchVotes(next) {
   if (
+    next.c.practice !== s.c.practice ||
     next.me !== s.me ||
     next.host !== s.host ||
     next.people.length !== s.people.length ||
@@ -288,32 +290,35 @@ function valueLabel(k, v) {
   return v + (k === "swap" ? "回" : "字");
 }
 function setting(k) {
-  const v = form[k] ?? s.c[k],
+  const fixed = k === "hide" && s.c.practice;
+  const v = fixed ? 0 : form[k] ?? s.c[k],
     options = choices[k];
   if (k === "showAllies")
     return `<label class="ally-toggle">${labels[k]}<input type="checkbox" role="switch" data-k="showAllies" ${v !== false ? "checked" : ""}><span aria-hidden="true"></span></label>`;
   if (!options)
     return `<label>${labels[k]}<input type="number" data-k="${k}" min="0" max="${k === "bonus" ? 1000 : 10}" value="${v}"></label>`;
   const label = valueLabel(k, v);
-  return `<label class="slider">${labels[k]}<output>${label}</output><input type="range" aria-label="${labels[k]}" aria-valuetext="${label}" data-k="${k}" min="0" max="${options.length - 1}" step="1" value="${options.indexOf(v)}"></label>`;
+  return `<label class="slider">${labels[k]}<output>${label}</output><input type="range" ${fixed ? "disabled" : ""} aria-label="${labels[k]}" aria-valuetext="${label}" data-k="${k}" min="0" max="${options.length - 1}" step="1" value="${options.indexOf(v)}"></label>`;
 }
 function lobby() {
   const host = s.host === s.me,
     solo = s.people.length === 1,
     voted = !!s.people.find((p) => p.id === s.me).v,
-    start = btn("start", startLabel(solo, voted));
+    practice = s.c.practice,
+    start = practice ? btn("start", "練習モードで開始", "practice-start") : btn("start", startLabel(solo, voted));
   return `${online ? `<section class="center"><h3>友だちを招待</h3><img class="qr" alt="参加用QRコード" ><div class="invite">${btn("share", "共有する")}</div></section>` : ""}
  <section><div class="roster-head"><h3>参加者　${s.people.length} / ${s.c.maxPlayers}</h3>${host ? btn("askScores", "リセット", "secondary", !s.people.some((p) => p.total)) : ""}</div>${list()}</section>
  ${
    host
      ? `${start}<details class="lobby-settings" ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
-       <div class="oni-setting">鬼の選択
+       <label class="ally-toggle practice-toggle">練習モード🔰<input type="checkbox" role="switch" data-k="practice" ${practice ? "checked" : ""}><span aria-hidden="true"></span></label>
+       ${practice ? '<div class="practice-info">鬼はホスト固定・擬態時間は無制限<br>得点は累計に加算されません</div>' : `<div class="oni-setting">鬼の選択
          <div class="oni-mode" role="group" aria-label="鬼の選択">
            <button data-a="equal" aria-pressed="${!s.volunteer}">均等</button>
            <button data-a="volunteer" aria-pressed="${s.volunteer}">立候補</button>
          </div>
-       </div>${Object.keys(labels).map(setting).join("")}</div></details>${start}`
-     : "ホストの開始を待っています"
+       </div>`}${Object.keys(labels).map(setting).join("")}</div></details>${start}`
+     : practice ? '<div class="practice-info">練習モード🔰　鬼はホスト固定<br>ホストの開始を待っています</div>' : "ホストの開始を待っています"
  }
  ${btn("leave", "退出", "plain lobby-leave")}`;
 }
@@ -625,6 +630,7 @@ document.oninput = (e) => {
   const input = e.target,
     k = input.dataset.k;
   if (!k) return;
+  if (k === "practice") return act("practice", input.checked);
   if (input.type === "checkbox") {
     form[k] = input.checked;
     return;

@@ -12,6 +12,7 @@ export function align(ms) {
 export const now = () => Date.now() + clockOffset;
 const pick = (a) => a[randomInt(a.length)];
 const defaults = {
+  practice: false,
   hide: 120,
   showAllies: true,
   seek: 180,
@@ -135,7 +136,7 @@ function state(r, p) {
   const { phase: f, code, c, end, people, 鬼, a } = r;
   const s = {
     clubs: f === "seek" || (f === "hide" && p === 鬼) ? 鬼?.clubs ?? 0 : undefined,
-    volunteer: !!r.volunteer,
+    volunteer: !c.practice && !!r.volunteer,
     paused: r.paused,
     phase: f,
     hideAt: f === "hide" ? r.hideAt : undefined,
@@ -275,10 +276,12 @@ function finish(r, timedOut = false) {
   score(r);
   r.phase = "result";
   const { players, active, caught, oniPoints } = state(r, r.鬼);
-  const earned = new Map(players.map((p) => [p.id, p.points]));
-  earned.set(r.鬼.id, oniPoints);
-  for (const p of r.people) {
-    p.total = (p.total ?? 0) + (earned.get(p.id) ?? 0);
+  if (!r.c.practice) {
+    const earned = new Map(players.map((p) => [p.id, p.points]));
+    earned.set(r.鬼.id, oniPoints);
+    for (const p of r.people) {
+      p.total = (p.total ?? 0) + (earned.get(p.id) ?? 0);
+    }
   }
   r.results = { players, active, caught, timedOut };
   send(r);
@@ -369,6 +372,7 @@ function guess(r) {
 // Draw without replacement from the current roster. Only record a turn
 // after loading succeeds, even when adjudication moves to another device.
 export function chooseOni(r) {
+  if (r.c.practice) return r.people[0];
   if (r.volunteer) {
     const volunteers = r.people.filter((q) => q.v);
     return pick(volunteers.length ? volunteers : r.people);
@@ -404,10 +408,12 @@ async function action(r, p, type, b) {
     if (type === "clearScores") {
       check(host, "ホストだけが得点をリセットできます");
       for (const player of r.people) player.total = 0;
-    } else if (type === "oniMode" && host && typeof b === "boolean") {
+    } else if (type === "practice" && host && typeof b === "boolean") {
+      r.c = { ...r.c, practice: b, hide: b ? 0 : defaults.hide };
+    } else if (type === "oniMode" && !r.c.practice && host && typeof b === "boolean") {
       r.volunteer = b;
       if (!b) for (const q of r.people) q.v = false;
-    } else if (type === "vote" && r.volunteer) p.v = !p.v;
+    } else if (type === "vote" && !r.c.practice && r.volunteer) p.v = !p.v;
     else if (type === "start" && host) {
       check(
         r.people.every((x) => x.sock),
@@ -423,6 +429,7 @@ async function action(r, p, type, b) {
       check(b.min <= b.max);
       for (const k in choices) r.c[k] = b[k];
       for (const k in limits) r.c[k] = b[k];
+      if (r.c.practice) r.c.hide = 0;
       r.c.showAllies = b.showAllies !== false;
       r.c.width = defaults.width;
       r.c.lines = defaults.lines;
@@ -455,7 +462,7 @@ async function action(r, p, type, b) {
           q.ms = 0;
         }
         layout(r, false);
-        if (!r.solo && !r.volunteer) {
+        if (!r.c.practice && !r.solo && !r.volunteer) {
           const served = r.served ?? [];
           r.served = served.includes(r.鬼.id) ? [r.鬼.id] : [...served, r.鬼.id];
           if (r.people.every((q) => r.served.includes(q.id))) r.served = [];
@@ -478,6 +485,7 @@ async function action(r, p, type, b) {
             bot.edit.r = "もある。" + right;
           }
           bot.ok = true;
+          if (r.c.practice) return seek(r);
           r.end = now() + 3000;
         }
       } catch (e) {

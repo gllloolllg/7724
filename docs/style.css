@@ -1758,3 +1758,18 @@ oni-slot time.warn { color:#ff9a86; }
   100% { transform: translateY(5%) rotate(8deg); }
 }
 .impact:is(.hit,.miss) .callout strong { max-height: 16dvh; }
+
+.practice-toggle, .practice-info {
+  grid-column: 1 / -1;
+  background: #ffe6ef;
+  color: #80274e;
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.practice-info {
+  font-size: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+.practice-toggle input:checked + span { background: #bd2864; }
+.practice-start { background: #ff96bf; color: #47132b; }

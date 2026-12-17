@@ -162,3 +162,33 @@ test("club rewards are private until search and cancel one timed penalty each", 
     assert.equal(r.calls.at(-1).penalty,10);
   } finally {align(0)}
 });
+
+test("practice fixes the host, preserves rotation and shows scores without banking them", async () => {
+  for (const volunteer of [false, true]) {
+    const r = room("practice", "a", "親");
+    join(r, "b", "枝");
+    const [a,b] = r.people;
+    a.total = 25;
+    b.total = 50;
+    r.served = ["a"];
+    assert.equal(r.c.practice, false);
+    await action(r,a,"oniMode",volunteer);
+    if (volunteer) await action(r,b,"vote");
+    await action(r,a,"practice",true);
+    assert.equal(chooseOni(r),a);
+    await action(r,a,"start",{...r.c,hide:10});
+    assert.equal(r.鬼,a);
+    assert.equal(r.end,null);
+    assert.deepEqual(r.served,["a"]);
+    const i = r.a.p.findIndex(x=>!x.startsWith("#"));
+    await action(r,b,"lock",{i,at:0});
+    await action(r,b,"ok",b.edit);
+    r.end = now()-1;
+    advance(r);
+    assert.equal(state(r,a).players[0].points,100);
+    assert.deepEqual([a.total,b.total],[25,50]);
+    reset(r);
+    assert.equal(r.c.practice,false);
+    assert.equal(r.c.hide,120);
+  }
+});
