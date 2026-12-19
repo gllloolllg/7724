@@ -230,7 +230,7 @@ function notice(r, m) {
 }
 function reset(r) {
   r.volunteer = false;
-  r.c = { ...defaults };
+  r.c = { ...defaults, kids: r.c.kids === true };
   r.paused = null;
   r.calls = [];
   r.solo = false;

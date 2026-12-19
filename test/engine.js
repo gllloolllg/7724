@@ -238,5 +238,12 @@ test("kids mode: 8 players and three swaps each", async () => {
   assert.equal(seen.size,28);
   assert.equal(r.phase,"seek");
   reset(r);
-  assert.equal(r.c.kids,false);
+  assert.equal(r.c.kids, true);
+  await action(r, r.people[0], "start", {...r.c});
+  assert(r.a.story);
+  reset(r);
+  await action(r, r.people[0], "start", {...r.c, kids: false});
+  assert(!r.a.story);
+  reset(r);
+  assert.equal(r.c.kids, false);
 });

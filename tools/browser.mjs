@@ -214,7 +214,7 @@ try {
   await a.waitForSelector(".roster .total");
   assert.deepEqual(await a.locator(".total").allTextContents(), ["0 pt", "0 pt"]);
   assert.equal(await practice.isChecked(), false);
-  assert.equal(await kids.isChecked(), false);
+  assert.equal(await kids.isChecked(), true);
   console.log("practice + kids ok");
   await b.reload();
   await b.waitForSelector(".roster");
