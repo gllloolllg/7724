@@ -1773,3 +1773,15 @@ oni-slot time.warn { color:#ff9a86; }
 }
 .practice-toggle input:checked + span { background: #bd2864; }
 .practice-start { background: #ff96bf; color: #47132b; }
+
+.kids-toggle, .kids-note {
+  color: #104d6a;
+  background: #dff5ff;
+  border-radius: 14px;
+  padding: 8px 12px;
+}
+.kids-toggle { flex-wrap: wrap; }
+.kids-toggle small { width: 100%; font-size: 12px; font-weight: 500; }
+.kids-toggle input:checked + span { background: #0677a5; }
+.kids-toggle:has(:checked) { box-shadow: inset 0 0 0 2px #38b9ed; }
+.kids-note { text-align: center; font-size: 12px; padding: 4px; }

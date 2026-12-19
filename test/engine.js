@@ -192,3 +192,51 @@ test("practice fixes the host, preserves rotation and shows scores without banki
     assert.equal(r.c.hide,120);
   }
 });
+
+import { stories, kidsWords } from "../data/kids.js";
+import { article, nextStage, deckFor } from "../src/pool.js";
+test("kids content: standalone scenes, rotation, recovery and full decks", async () => {
+  const vocabulary = new Set(Object.values(kidsWords).join(" ").split(" "));
+  assert.equal(vocabulary.size,200);
+  const r = {c:{kids:true}};
+  for (let cycle=0;cycle<3;cycle++) {
+    const seen = new Set();
+    for (const _ of stories) {
+      const last = r.lastStory;
+      const scene = await nextStage(r, list => list[0]);
+      assert.notEqual(last, scene.story);
+      assert.equal(await article(scene.rev),scene);
+      seen.add(scene.rev);
+      const text = scene.p.join("");
+      assert(text.length>=600 && text.length<=900 && scene.p.length>=10);
+      const deck = deckFor(scene,28,()=>0,r);
+      assert.equal(new Set(deck).size,28);
+      assert(deck.every(w=>vocabulary.has(w) && !(scene.title+text).includes(w)));
+      r.kidsUsed.push(...deck);
+    }
+    assert.equal(seen.size, stories.length);
+  }
+  assert.equal(r.played, undefined);
+  assert.equal(r.used, undefined);
+});
+test("kids mode: 8 players and three swaps each", async () => {
+  const r = room("kids","a","親");
+  for (let i=1;i<8;i++) join(r,String(i),"子"+i);
+  await action(r,r.people[0],"start",{...r.c,kids:true,swap:3});
+  assert(r.a.story);
+  const seen = new Set();
+  let i=0;
+  for (const p of r.people.filter(p=>p!==r.鬼)) {
+    seen.add(p.word);
+    for(let k=0;k<3;k++){
+      await action(r,p,"swap");
+      seen.add(p.word);
+    }
+    await action(r,p,"lock",{i:i++,at:0});
+    await action(r,p,"ok",p.edit);
+  }
+  assert.equal(seen.size,28);
+  assert.equal(r.phase,"seek");
+  reset(r);
+  assert.equal(r.c.kids,false);
+});

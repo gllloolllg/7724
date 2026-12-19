@@ -183,7 +183,7 @@ try {
   assert.equal(await practice.isChecked(), false);
   await a.locator("[data-k=hide]").press("Home");
   await practice.click();
-  await a.waitForSelector("[data-k=hide]:disabled");
+  await a.waitForSelector('[data-k=hide]:disabled[aria-valuetext="∞"]');
   assert.equal(await a.getAttribute("[data-k=hide]", "aria-valuetext"), "∞");
   assert.deepEqual(await starts.allTextContents(), Array(2).fill("練習モードで開始"));
   await practice.click();
@@ -192,11 +192,16 @@ try {
   await click(a, "volunteer");
   await click(b, "vote");
   await a.waitForSelector(".oni-mark");
+  const kids = a.locator("[data-k=kids]");
+  assert.equal(await kids.isChecked(), false);
+  await kids.click();
   await practice.click();
   await b.waitForSelector(".practice-info");
+  assert.equal(await kids.isChecked(), true);
   await starts.last().click();
   await Promise.all([a.click(".reveal"), b.click(".reveal")]);
   await a.waitForSelector("oni-slot");
+  await b.waitForSelector(".kids-note");
   await b.locator("[data-pos]").first().click();
   await click(b, "ok");
   await a.waitForSelector(".chase");
@@ -209,7 +214,8 @@ try {
   await a.waitForSelector(".roster .total");
   assert.deepEqual(await a.locator(".total").allTextContents(), ["0 pt", "0 pt"]);
   assert.equal(await practice.isChecked(), false);
-  console.log("practice ok");
+  assert.equal(await kids.isChecked(), false);
+  console.log("practice + kids ok");
   await b.reload();
   await b.waitForSelector(".roster");
   console.log("reconnect ok");

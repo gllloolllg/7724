@@ -13,6 +13,7 @@ export const now = () => Date.now() + clockOffset;
 const pick = (a) => a[randomInt(a.length)];
 const defaults = {
   practice: false,
+  kids: false,
   hide: 120,
   showAllies: true,
   seek: 180,
@@ -47,7 +48,7 @@ const others = (r) => r.people.filter((p) => p !== r.鬼);
 const hidden = (r) => others(r).filter((p) => p.edit);
 function draw(r, p) {
   p.word = r.deck.shift();
-  (r.used ??= []).push(p.word);
+  (r[r.c.kids ? "kidsUsed" : "used"] ??= []).push(p.word);
   p.left = p.left == null ? r.c.swap : p.left - 1;
 }
 function compose(r, p, e) {
@@ -430,6 +431,7 @@ async function action(r, p, type, b) {
       for (const k in choices) r.c[k] = b[k];
       for (const k in limits) r.c[k] = b[k];
       if (r.c.practice) r.c.hide = 0;
+      r.c.kids = b.kids === true;
       r.c.showAllies = b.showAllies !== false;
       r.c.width = defaults.width;
       r.c.lines = defaults.lines;
@@ -481,8 +483,8 @@ async function action(r, p, type, b) {
           const { l, r: right } = parts([...a.p[i]], at, r.c.range);
           bot.edit = { i, at, l, r: right };
           if (r.c.add >= 8) {
-            bot.edit.l += pick(["一例に", "例として", "ほかに", "このほか"]);
-            bot.edit.r = "もある。" + right;
+            bot.edit.l += r.c.kids ? "小さな" : pick(["一例に", "例として", "ほかに", "このほか"]);
+            bot.edit.r = (r.c.kids ? "もいたよ。" : "もある。") + right;
           }
           bot.ok = true;
           if (r.c.practice) return seek(r);

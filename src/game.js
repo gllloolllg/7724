@@ -312,6 +312,7 @@ function lobby() {
    host
      ? `${start}<details class="lobby-settings" ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
        <label class="ally-toggle practice-toggle">練習モード🔰<input type="checkbox" role="switch" data-k="practice" ${practice ? "checked" : ""}><span aria-hidden="true"></span></label>
+       <label class="ally-toggle kids-toggle">こどもモード<input type="checkbox" role="switch" data-k="kids" ${form.kids ? "checked" : ""}><span aria-hidden="true"></span><small>どうわと、やさしいことばであそぶよ</small></label>
        ${practice ? '<div class="practice-info">鬼はホスト固定・擬態時間は無制限<br>得点は累計に加算されません</div>' : `<div class="oni-setting">鬼の選択
          <div class="oni-mode" role="group" aria-label="鬼の選択">
            <button data-a="equal" aria-pressed="${!s.volunteer}">均等</button>
@@ -323,6 +324,7 @@ function lobby() {
  ${btn("leave", "退出", "plain lobby-leave")}`;
 }
 function source() {
+  if (s.c.kids) return '<div class="kids-note">こどもモード　・　ゲーム用に書いたお話だよ</div>';
   return `<div class="notice">ゲーム用に抜粋・改変した記事です。架空の情報を含み、事実確認には使用できません。Wikipedia・ウィキメディア財団の非公式ゲームです。<br>${s.live ? `出典　日本語版Wikipedia「<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(s.title)}">${esc(s.title)}</a>」の投稿者（<a target="_blank" rel="noreferrer" href="https://ja.wikipedia.org/w/index.php?oldid=${s.rev}">取得版</a>）・改変版とも <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>` : "オリジナル練習記事「喫茶店」"}</div>`;
 }
 const clock = "<time></time>";
@@ -1273,6 +1275,7 @@ document.onclick = async (e) => {
         <h3>ルームの作成<span class="edit-label" aria-hidden="true">[<span class="term">編集</span>]</span></h3>
         <p>名前を入れて「<b class="term">ルームをつくる</b>」を押そう。友だちには<span class="term">QRコード</span>を読み取ってもらうか、「共有する」から<span class="term">招待リンク</span>を送ってね。</p>
         <p>ホストは「<span class="term">ゲーム設定</span>」で制限時間や編集できる文字数、鬼の選び方を変えられるよ。</p>
+        <p>「<b class="term">こどもモード</b>」では、どうわの中に、どうぶつや食べものなどのことばをかくすよ。練習モードといっしょにもあそべるよ。</p>
         <ul>
           <li><b class="term">均等</b>　まだ鬼をしていない人から抽選。全員が1回ずつ担当したら、もう一周！</li>
           <li><b class="term">立候補</b>　鬼になりたい人は自分の名前の横の鬼をタップ。希望者の中から1人を抽選するよ。希望者がいなければ全員が候補だよ。</li>
