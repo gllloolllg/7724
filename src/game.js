@@ -312,7 +312,7 @@ function lobby() {
    host
      ? `${start}<details class="lobby-settings" ${form.open ? "open" : ""}><summary>ゲーム設定</summary><div class="grid">
        <label class="ally-toggle practice-toggle">練習モード🔰<input type="checkbox" role="switch" data-k="practice" ${practice ? "checked" : ""}><span aria-hidden="true"></span></label>
-       <label class="ally-toggle kids-toggle">こどもモード<input type="checkbox" role="switch" data-k="kids" ${form.kids ? "checked" : ""}><span aria-hidden="true"></span><small>どうわと、やさしいことばであそぶよ</small></label>
+       <label class="ally-toggle kids-toggle">こどもモード👦<input type="checkbox" role="switch" data-k="kids" ${form.kids ? "checked" : ""}><span aria-hidden="true"></span></label>
        ${practice ? '<div class="practice-info">鬼はホスト固定・擬態時間は無制限<br>得点は累計に加算されません</div>' : `<div class="oni-setting">鬼の選択
          <div class="oni-mode" role="group" aria-label="鬼の選択">
            <button data-a="equal" aria-pressed="${!s.volunteer}">均等</button>

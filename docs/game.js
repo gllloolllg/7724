@@ -184,7 +184,7 @@ FIREBASE: `))}restoreState_(){this.tryAuth(),this.tryAppCheck();for(let e of thi
  <section><div class="roster-head"><h3>\u53C2\u52A0\u8005\u3000${g.people.length} / ${g.c.maxPlayers}</h3>${t?j("askScores","\u30EA\u30BB\u30C3\u30C8","secondary",!g.people.some(o=>o.total)):""}</div>${sw()}</section>
  ${t?`${i}<details class="lobby-settings" ${ut.open?"open":""}><summary>\u30B2\u30FC\u30E0\u8A2D\u5B9A</summary><div class="grid">
        <label class="ally-toggle practice-toggle">\u7DF4\u7FD2\u30E2\u30FC\u30C9\u{1F530}<input type="checkbox" role="switch" data-k="practice" ${n?"checked":""}><span aria-hidden="true"></span></label>
-       <label class="ally-toggle kids-toggle">\u3053\u3069\u3082\u30E2\u30FC\u30C9<input type="checkbox" role="switch" data-k="kids" ${ut.kids?"checked":""}><span aria-hidden="true"></span><small>\u3069\u3046\u308F\u3068\u3001\u3084\u3055\u3057\u3044\u3053\u3068\u3070\u3067\u3042\u305D\u3076\u3088</small></label>
+       <label class="ally-toggle kids-toggle">\u3053\u3069\u3082\u30E2\u30FC\u30C9\u{1F466}<input type="checkbox" role="switch" data-k="kids" ${ut.kids?"checked":""}><span aria-hidden="true"></span></label>
        ${n?'<div class="practice-info">\u9B3C\u306F\u30DB\u30B9\u30C8\u56FA\u5B9A\u30FB\u64EC\u614B\u6642\u9593\u306F\u7121\u5236\u9650<br>\u5F97\u70B9\u306F\u7D2F\u8A08\u306B\u52A0\u7B97\u3055\u308C\u307E\u305B\u3093</div>':`<div class="oni-setting">\u9B3C\u306E\u9078\u629E
          <div class="oni-mode" role="group" aria-label="\u9B3C\u306E\u9078\u629E">
            <button data-a="equal" aria-pressed="${!g.volunteer}">\u5747\u7B49</button>
